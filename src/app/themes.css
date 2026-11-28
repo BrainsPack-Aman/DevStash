@@ -30,6 +30,7 @@
     --sidebar-accent-foreground: var(--foreground);
     --sidebar-border: var(--border);
     --sidebar-ring: var(--ring);
+    --eye-pupil: var(--primary);
     --stat-blue-surface: color-mix(in oklab, var(--stat-blue) 12%, transparent);
     --stat-violet-surface: color-mix(in oklab, var(--stat-violet) 12%, transparent);
     --stat-yellow-surface: color-mix(in oklab, var(--stat-yellow) 12%, transparent);
@@ -74,6 +75,7 @@
     --popover: #111111;
     --primary: #ffffff;
     --primary-foreground: #000000;
+    --eye-pupil: #171717;
     --muted: #1a1a1a;
     --muted-foreground: #a1a1a1;
     --accent: #1f1f1f;

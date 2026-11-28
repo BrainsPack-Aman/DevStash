@@ -1,20 +1,46 @@
-# Current Feature
+# Current Feature: Not Found Page
 
 <!-- feature name and short description -->
+
+A themed 404 page for every unmatched route, with two big eyes that look toward the cursor, modelled on the user's screenshot (`D:\Temp\claude\19922b445123c987\f4f2abcb-75e3-494c-83b1-76a2df28a4fc\images\1.png`).
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-Not Started
+In Progress
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
+- Every unmatched URL (including `/items/*`, `/collections` and `/collections/*`, which have no page yet) shows this page with status 404 and the title "Page not found | DevStash"
+- Layout: header, two big eyes (the right one slightly lower), "404, Page Not Found.", then a "Please Take Me Home" button
+- Header: DevStash logo on the left, theme picker and light/dark button on the right, no nav links
+- Page background is a light tint of the theme's accent over its background, so white eyes stand out even on white themes
+- White eyeballs in every theme, pupils in the theme accent; near-black pupils on Default dark and Vercel dark, whose accent is white
+- Heading uses the theme's heading font; the button uses the theme's accent and corner radius and links to `/dashboard`
+- Each pupil moves toward the cursor from its own centre and stays inside its eyeball; pupils start centred
+- Touch: the eyes look where you tap or drag
+- Reduced motion: the eyes still follow the cursor, without easing
+- The eyes are decorative (`aria-hidden`) and scale so everything fits on phones and short windows
+- `/dashboard` is unchanged
+- Lint, tests and build pass
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Branch: `feature/not-found-page`
+- `src/app/not-found.tsx` (new, server component): the root file handles unmatched URLs; `global-not-found.js` is not needed with one root layout
+- `src/components/not-found/CursorEyes.tsx` (new, client): `pointermove` / `pointerdown` on `window`, throttled with `requestAnimationFrame`, sets pupil transforms through refs (no re-render per move)
+- `src/lib/eye-tracking.ts` (new): pure `getPupilOffset(eyeCenter, pointer, maxDistance)`; tests in `eye-tracking.test.ts` (centred, near, far, direction)
+- `src/components/dashboard/Logo.tsx` (new): the "DS" mark and name moved out of `TopBar.tsx`, used by both
+- `globals.css` / `themes.css`: one `--eye-pupil` token (the accent), overridden for Default dark and Vercel dark
+- Add the new files to the Structure section of `CLAUDE.md`
+- Reuse `ThemeSelector`, `ThemeToggle`, `buttonVariants` and the `heading` utility; no new dependencies
+- Read the not-found guide in `node_modules/next/dist/docs/` before writing code; Next loads the root not-found's client components on every page, so keep the client part small
+- Browser check: `/nope`, `/collections`, `/items/snippets` and `/dashboard`; pupils with the pointer in each corner; all 9 themes in light and dark; 1280, 375 and 340px; the button; no console errors
 
 ## History
 

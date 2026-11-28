@@ -49,13 +49,15 @@ Unit tests use Vitest (`vitest.config.mts`, Node environment) and sit next to th
   - `globals.css` (Tailwind import, design tokens and the default theme) and `themes.css` (the named themes).
   - `fonts.ts`: every font the themes use, loaded with `next/font`.
   - `dashboard/`: the `/dashboard` route. Its `layout.tsx` loads the sidebar data, and `page.tsx` renders the main area.
-- `src/components/dashboard/` holds the dashboard UI (shell, top bar, sidebar, cards, theme selector and light/dark toggle).
+  - `not-found.tsx`: the 404 page for every URL that matches no route.
+- `src/components/dashboard/` holds the dashboard UI (shell, top bar, logo, sidebar, cards, theme selector and light/dark toggle).
+- `src/components/not-found/` holds the 404 page's cursor-following eyes.
 - `src/components/ui/` holds the shadcn/ui components.
 - `src/lib/` holds shared code:
   - `db/`: database queries (`collections.ts`, `items.ts`).
   - `prisma.ts` and `dns-fallback.ts`: the runtime database client (see Database).
   - `theme.ts`: the theme list and how the choice is saved and applied.
-  - `item-type-icons.ts`, `item-type-colors.ts`, `sidebar-cookie.ts` and `format.ts`: small helpers.
+  - `item-type-icons.ts`, `item-type-colors.ts`, `sidebar-cookie.ts`, `format.ts`, `welcome-messages.ts`, `typewriter.ts` and `eye-tracking.ts`: small helpers.
   - `mock-data.ts`: the placeholder current user, until authentication exists.
 - `src/types/` holds shared TypeScript types.
 - `prisma/` holds the schema, migrations and seed script; `scripts/` holds the database helper scripts.

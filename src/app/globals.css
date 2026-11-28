@@ -106,6 +106,8 @@
     --sidebar-border: oklch(0.922 0 0);
     --sidebar-ring: oklch(0.708 0 0);
     --favorite: oklch(85.2% 0.199 91.936);
+    /* Pupils of the 404 page's eyes, which have white eyeballs in every theme. */
+    --eye-pupil: var(--primary);
     --overlay: oklch(0 0 0 / 10%);
     --stat-blue: oklch(70.7% 0.165 254.624);
     --stat-blue-surface: oklch(62.3% 0.214 259.815 / 10%);
@@ -155,6 +157,8 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
+    /* The accent is near white here, so the pupils stay dark. */
+    --eye-pupil: oklch(0.205 0 0);
 }
 
 @layer base {
