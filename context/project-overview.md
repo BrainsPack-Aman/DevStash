@@ -110,7 +110,7 @@ Search across:
 - 📝 Markdown editor for text types
 - 📤 File upload for `file` / `image` types
 - 📦 Export data in multiple formats (JSON / ZIP — Pro)
-- 🎨 Selectable color themes, each with a light and a dark mode (dark by default)
+- 🎨 Selectable color themes, each with a light and a dark mode (following the device until the user picks)
 - ➕ Add/remove an item to/from multiple collections
 - 🔎 See which collections an item belongs to
 
@@ -578,12 +578,12 @@ Freemium model.
 ### General
 
 - Modern, minimal, developer-focused
-- Dark mode by default, light mode optional
-- Theme selector in the top bar: Default, Vercel, Claude, Discord, Dracula, Nord, Monokai, GitHub and Midnight, each with its own light and dark mode. The choice is saved in the browser
+- Light or dark follows the device's setting until the user picks a mode
+- Theme selector in the top bar: Lime (the starting theme), Classic, Vercel, Claude, Discord, Dracula, Nord, Monokai, GitHub and Midnight, each with its own light and dark mode. The choice is saved in the browser
+- Cards and main buttons are outlined with a thicker bottom edge, in the theme's colors
 - Each theme sets its colors, fonts, corner radius and heading style through CSS tokens (`src/app/globals.css` and `src/app/themes.css`). Themes are registered in `src/lib/theme.ts`
 - Theme fonts are loaded with `next/font` in `src/app/fonts.ts`. Proprietary app fonts are replaced by free look-alikes, and GitHub uses the system fonts
 - Clean typography, generous whitespace
-- Subtle borders and shadows
 - Syntax highlighting for code blocks
 - Inspiration: [Notion](https://notion.so), [Linear](https://linear.app), [Raycast](https://raycast.com)
 

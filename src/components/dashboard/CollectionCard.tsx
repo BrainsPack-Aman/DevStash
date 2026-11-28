@@ -21,7 +21,7 @@ export default function CollectionCard({ collection, index = 0 }: CollectionCard
         ...(type ? { borderLeftColor: type.color } : null),
         animationDelay: `${index * 60}ms`,
       }}
-      className="group flex flex-col gap-3 rounded-xl border border-l-[3px] bg-card p-4 hover:border-foreground/25 animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-500 transition-[transform,box-shadow,border-color] hover:-translate-y-0.5 hover:shadow-lg motion-reduce:animate-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+      className="group flex flex-col gap-3 rounded-xl border border-l-[3px] border-edge bg-card p-4 shadow-chunky animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-500 transition-[transform,box-shadow,border-color] hover:-translate-y-0.5 hover:[--chunk:8px] motion-reduce:animate-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
       <div className="flex items-start justify-between">
         <div

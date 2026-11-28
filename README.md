@@ -2,7 +2,7 @@
 
 DevStash is a hub for developer knowledge: snippets, prompts, commands, notes, files, images and links, organized into collections. It is built with [Next.js](https://nextjs.org) (App Router), React, TypeScript, Tailwind CSS and Prisma on [Neon](https://neon.tech) PostgreSQL.
 
-It is in early development. The dashboard at `/dashboard` reads collections, items and stats from the database for a seeded demo user, and has selectable color themes with light and dark modes. Authentication is not built yet, and the home page is a simple welcome heading.
+It is in early development. The dashboard at `/dashboard` reads collections, items and stats from the database for a seeded demo user, and has selectable color themes (Lime by default) whose light or dark mode follows the device until you choose. The home page at `/` is an animated landing page; add its pictures as described in `context/home-images.md`. Authentication, adding items and search are not built yet.
 
 ## Tech Stack
 
@@ -77,7 +77,7 @@ prisma/           # Schema, migrations and seed
 scripts/          # Database helper scripts
 src/
 ├── app/          # Routes, layouts and global styles
-├── components/   # Dashboard and shadcn/ui components
+├── components/   # Home, dashboard, 404 and shadcn/ui components
 ├── lib/          # Database queries, themes and helpers
 └── types/        # Shared TypeScript types
 ```

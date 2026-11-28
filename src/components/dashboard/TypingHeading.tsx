@@ -1,31 +1,25 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { cn } from "cn";
 
+import { prefersReducedMotion, subscribeToReducedMotion } from "@/lib/reduced-motion";
 import { nextTypingStep, type TypingState } from "@/lib/typewriter";
 
 interface TypingHeadingProps {
   // The first one shows before typing starts and is what screen readers hear.
   messages: string[];
   paused?: boolean;
+  className?: string;
 }
 
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
-
-function subscribeToReducedMotion(callback: () => void) {
-  const query = window.matchMedia(REDUCED_MOTION_QUERY);
-  query.addEventListener("change", callback);
-  return () => query.removeEventListener("change", callback);
-}
-
-const getReducedMotion = () => window.matchMedia(REDUCED_MOTION_QUERY).matches;
 const getServerReducedMotion = () => false;
 
 // The text to show right now: the first message while stopped.
 function useTypewriter(messages: string[], paused: boolean) {
   const reducedMotion = useSyncExternalStore(
     subscribeToReducedMotion,
-    getReducedMotion,
+    prefersReducedMotion,
     getServerReducedMotion,
   );
   const [state, setState] = useState<TypingState>(() => ({
@@ -46,11 +40,11 @@ function useTypewriter(messages: string[], paused: boolean) {
   return messages[state.index % messages.length].slice(0, state.length);
 }
 
-export default function TypingHeading({ messages, paused = false }: TypingHeadingProps) {
+export default function TypingHeading({ messages, paused = false, className }: TypingHeadingProps) {
   const text = useTypewriter(messages, paused);
 
   return (
-    <h1 className="heading grid text-3xl">
+    <h1 className={cn("heading grid text-3xl", className)}>
       <span className="sr-only">{messages[0]}</span>
       {/* Hidden copies share the cell, so the height fits the tallest message. */}
       {messages.map((message) => (

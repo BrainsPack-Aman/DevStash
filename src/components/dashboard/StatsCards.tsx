@@ -23,7 +23,7 @@ export default function StatsCards({ stats }: { stats: DashboardStats }) {
         <div
           key={key}
           style={{ animationDelay: `${index * 60}ms` }}
-          className="group flex flex-col items-start gap-3 rounded-xl border bg-card p-4 hover:border-foreground/25 sm:flex-row sm:items-center animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-500 transition-[transform,box-shadow,border-color] hover:-translate-y-0.5 hover:shadow-lg motion-reduce:animate-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+          className="group flex flex-col items-start gap-3 rounded-xl border border-edge bg-card p-4 shadow-chunky sm:flex-row sm:items-center animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-500 transition-[transform,box-shadow,border-color] hover:-translate-y-0.5 hover:[--chunk:8px] motion-reduce:animate-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
         >
           <div className={`flex size-10 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-110 motion-reduce:transition-none ${iconClassName}`}>
             <Icon className="size-5" />

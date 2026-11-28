@@ -44,6 +44,11 @@
     --color-background: var(--background);
     --color-favorite: var(--favorite);
     --color-overlay: var(--overlay);
+    --color-highlight: var(--highlight);
+    --color-highlight-foreground: var(--highlight-foreground);
+    --color-edge: var(--edge);
+    /* The thick bottom edge of cards and buttons; set --chunk to change its depth. */
+    --shadow-chunky: 0 var(--chunk, 5px) 0 0 var(--edge);
     --color-stat-blue: var(--stat-blue);
     --color-stat-blue-surface: var(--stat-blue-surface);
     --color-stat-violet: var(--stat-violet);
@@ -59,9 +64,32 @@
     --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
+    /* Home page motion. */
+    --animate-drift: drift 7s ease-in-out infinite;
+    --animate-bob: bob 5s ease-in-out infinite;
+    --animate-twinkle: twinkle 3s ease-in-out infinite;
+    --animate-orbit: spin 40s linear infinite;
+    --animate-star: spin 14s linear infinite;
+    --animate-marquee: marquee 30s linear infinite;
+    @keyframes drift {
+        0%, 100% { translate: 0 -6px; rotate: -2deg; }
+        50% { translate: 0 6px; rotate: 2deg; }
+    }
+    @keyframes bob {
+        0%, 100% { translate: 0 -10px; }
+        50% { translate: 0 10px; }
+    }
+    @keyframes twinkle {
+        0%, 100% { opacity: 1; scale: 1; }
+        50% { opacity: 0.35; scale: 0.7; }
+    }
+    /* The ribbon holds two identical halves, so half its width loops seamlessly. */
+    @keyframes marquee {
+        to { translate: -50% 0; }
+    }
 }
 
-/* Default theme, light mode. The other themes are in themes.css. */
+/* Classic theme (id "default"), light mode. The other themes are in themes.css. */
 :root {
     color-scheme: light;
     --background: oklch(1 0 0);
@@ -109,6 +137,10 @@
     /* Pupils of the 404 page's eyes, which have white eyeballs in every theme. */
     --eye-pupil: var(--primary);
     --overlay: oklch(0 0 0 / 10%);
+    /* Blocks of accent color, and the outline of chunky cards and buttons. */
+    --highlight: oklch(0.87 0 0);
+    --highlight-foreground: oklch(0.145 0 0);
+    --edge: var(--foreground);
     --stat-blue: oklch(70.7% 0.165 254.624);
     --stat-blue-surface: oklch(62.3% 0.214 259.815 / 10%);
     --stat-violet: oklch(70.2% 0.183 293.541);
@@ -123,7 +155,7 @@
     --item-l-max: 1;
 }
 
-/* Default theme, dark mode. */
+/* Classic theme, dark mode. */
 .dark {
     color-scheme: dark;
     --background: oklch(0.145 0 0);
@@ -159,6 +191,10 @@
     --sidebar-ring: oklch(0.556 0 0);
     /* The accent is near white here, so the pupils stay dark. */
     --eye-pupil: oklch(0.205 0 0);
+    --highlight: oklch(0.371 0 0);
+    --highlight-foreground: oklch(0.985 0 0);
+    /* A softer outline, so it doesn't glare on dark surfaces. */
+    --edge: color-mix(in oklab, var(--foreground) 38%, var(--background));
 }
 
 @layer base {
@@ -172,6 +208,19 @@
     @apply font-sans;
     scrollbar-color: var(--scrollbar-thumb) transparent;
     }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+    /* Set by the Reveal component on sections that haven't scrolled into view. */
+    [data-reveal] {
+      transition: opacity 0.7s ease-out, translate 0.7s ease-out;
+    }
+    [data-reveal="hidden"] {
+      opacity: 0;
+      translate: 0 3rem;
+    }
+  }
 }
 
 /* Page and section headings, styled by the current theme. */
