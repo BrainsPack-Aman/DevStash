@@ -1,20 +1,50 @@
-# Current Feature
+# Current Feature: Typing Welcome Heading
 
 <!-- feature name and short description -->
+
+Typewriter effect on the dashboard heading: it types a message, holds, erases it and types the next one, in a loop.
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-Not Started
+In Progress
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
+- The dashboard heading cycles through these messages in order, then loops:
+  1. Welcome back, {firstName}
+  2. Ready to ship something?
+  3. {totalItems} items stashed
+  4. What will you stash today?
+  5. {totalCollections} collections and counting
+  6. Never lose a snippet again
+  7. Happy coding, {firstName}
+- Counts come from the database and match the stats cards; data lines use the singular for 1 and are skipped when the count is 0
+- Starts with the welcome message fully shown, holds about 3s, erases (~30ms per character), types the next (~60ms per character)
+- Blinking caret (`animate-caret-blink` from `tw-animate-css`)
+- Reduced motion: static welcome message, no rotation and no caret
+- Screen readers get only the stable "Welcome back, {firstName}"; the animated text is `aria-hidden`
+- No layout jumping: the heading reserves the height of the tallest message, including on phones
+- The subtitle under the heading stays unchanged
+- The heading keeps `heading text-3xl`, so each theme's heading font still applies
+- Lint, tests and build pass
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Branch: `feature/typing-welcome-heading`
+- `src/lib/welcome-messages.ts` (new): pure `getWelcomeMessages(firstName, counts?)`; without counts it returns only the fixed phrases
+- `src/lib/typewriter.ts` (new): timing constants and a pure `nextTypingStep(state, messages)` returning the next state (message index, visible length, deleting) and its delay
+- `src/components/dashboard/TypingHeading.tsx` (new, client): takes `messages`, runs the steps with `setTimeout` in an effect, checks `prefers-reduced-motion`, and stacks all messages `invisible` in one grid cell to reserve height
+- `src/app/dashboard/page.tsx`: async `WelcomeHeading` (`await connection()`) in `Suspense`, with a static welcome `h1` as fallback; share the counts with `DashboardStatsCards` through one React `cache()` wrapper around `getItemStats` and `getCollectionStats`
+- Tests: `welcome-messages.test.ts` (order, singular, zero counts) and `typewriter.test.ts` (hold, delete, advance, wrap around)
+- No new dependencies, schema changes or CSS config
+- Read the relevant guide in `node_modules/next/dist/docs/` before writing code
+- Browser check at 1280, 375 and 340px: text loops, content below doesn't move, reduced motion stays static, no console or hydration errors
 
 ## History
 

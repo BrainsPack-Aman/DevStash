@@ -1,18 +1,31 @@
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { connection } from "next/server";
 
 import CollectionCard from "@/components/dashboard/CollectionCard";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import ItemCard from "@/components/dashboard/ItemCard";
 import StatsCards from "@/components/dashboard/StatsCards";
+import TypingHeading from "@/components/dashboard/TypingHeading";
 import { getCollectionStats, getRecentCollections } from "@/lib/db/collections";
 import { getItemStats, getPinnedItems, getRecentItems } from "@/lib/db/items";
 import { currentUser } from "@/lib/mock-data";
+import { getWelcomeMessages } from "@/lib/welcome-messages";
+
+// Shared by the heading and the stats cards, so a request counts only once.
+const getDashboardStats = cache(async () => {
+  const [itemStats, collectionStats] = await Promise.all([getItemStats(), getCollectionStats()]);
+  return { ...itemStats, ...collectionStats };
+});
+
+async function WelcomeHeading({ firstName }: { firstName: string }) {
+  await connection();
+  const stats = await getDashboardStats();
+  return <TypingHeading messages={getWelcomeMessages(firstName, stats)} />;
+}
 
 async function DashboardStatsCards() {
   await connection();
-  const [itemStats, collectionStats] = await Promise.all([getItemStats(), getCollectionStats()]);
-  return <StatsCards stats={{ ...itemStats, ...collectionStats }} />;
+  return <StatsCards stats={await getDashboardStats()} />;
 }
 
 async function RecentCollections() {
@@ -71,7 +84,9 @@ export default function DashboardPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-10">
       <header className="animate-in fade-in slide-in-from-bottom-1 duration-500 motion-reduce:animate-none">
-        <h1 className="heading text-3xl">Welcome back, {firstName}</h1>
+        <Suspense fallback={<TypingHeading messages={getWelcomeMessages(firstName)} paused />}>
+          <WelcomeHeading firstName={firstName} />
+        </Suspense>
         <p className="text-muted-foreground">Everything you need, right where you left it.</p>
       </header>
 
