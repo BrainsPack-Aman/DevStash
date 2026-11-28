@@ -45,19 +45,21 @@ Unit tests use Vitest (`vitest.config.mts`, Node environment) and sit next to th
 ## Structure
 
 - `src/app/` is the App Router root:
-  - `layout.tsx` (root layout, runs the theme script before first paint) and `page.tsx` (home).
-  - `globals.css` (Tailwind import, design tokens and the default theme) and `themes.css` (the named themes).
+  - `layout.tsx` (root layout, runs the theme script before first paint) and `page.tsx` (the animated home page).
+  - `globals.css` (Tailwind import, design tokens, animations and the Classic theme) and `themes.css` (the named themes; Lime is the starting one).
   - `fonts.ts`: every font the themes use, loaded with `next/font`.
   - `dashboard/`: the `/dashboard` route. Its `layout.tsx` loads the sidebar data, and `page.tsx` renders the main area.
   - `not-found.tsx`: the 404 page for every URL that matches no route.
 - `src/components/dashboard/` holds the dashboard UI (shell, top bar, logo, sidebar, cards, theme selector and light/dark toggle).
 - `src/components/not-found/` holds the 404 page's cursor-following eyes.
+- `src/components/home/` holds the home page, one component per section, with its motion (floating cards, scroll layers, reveal on scroll) and image slots (see `context/home-images.md`).
 - `src/components/ui/` holds the shadcn/ui components.
 - `src/lib/` holds shared code:
   - `db/`: database queries (`collections.ts`, `items.ts`).
   - `prisma.ts` and `dns-fallback.ts`: the runtime database client (see Database).
-  - `theme.ts`: the theme list and how the choice is saved and applied.
-  - `item-type-icons.ts`, `item-type-colors.ts`, `sidebar-cookie.ts`, `format.ts`, `welcome-messages.ts`, `typewriter.ts` and `eye-tracking.ts`: small helpers.
+  - `theme.ts`: the theme list, and how the choice is saved and applied (light or dark follows the device until the user picks).
+  - `item-type-icons.ts`, `item-type-colors.ts`, `sidebar-cookie.ts`, `format.ts`, `welcome-messages.ts`, `typewriter.ts`, `eye-tracking.ts`, `card-motion.ts`, `parallax.ts` and `reduced-motion.ts`: small helpers.
+  - `home-content.ts` and `home-images.ts`: the home page's text and picture slots.
   - `mock-data.ts`: the placeholder current user, until authentication exists.
 - `src/types/` holds shared TypeScript types.
 - `prisma/` holds the schema, migrations and seed script; `scripts/` holds the database helper scripts.

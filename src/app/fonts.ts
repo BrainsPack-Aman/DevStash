@@ -1,6 +1,6 @@
 // Every font the themes use. Each one only declares a CSS variable; themes pick
 // theirs in globals.css and themes.css. The browser downloads a font once text
-// is rendered in it, so only the default theme's body font is preloaded.
+// is rendered in it, so only the starting theme's font (Lime) is preloaded.
 // Discord's and Claude's app fonts are proprietary: these are free look-alikes.
 import {
   Figtree,
@@ -17,7 +17,7 @@ import {
   Space_Grotesk,
 } from "next/font/google";
 
-const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
+const geist = Geist({ variable: "--font-geist", subsets: ["latin"], preload: false });
 
 // Monospace fonts skip the generated fallback, which is based on a proportional
 // font, so code stays monospace while they load.
@@ -75,11 +75,7 @@ const sourceSerif = Source_Serif_4({
   preload: false,
 });
 
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
-  subsets: ["latin"],
-  preload: false,
-});
+const spaceGrotesk = Space_Grotesk({ variable: "--font-space-grotesk", subsets: ["latin"] });
 
 export const FONT_VARIABLES = [
   geist,

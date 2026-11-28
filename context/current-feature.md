@@ -1,20 +1,62 @@
-# Current Feature
+# Current Feature: Home Redesign and Lime Theme
 
 <!-- feature name and short description -->
+
+Rebuild the home page with the section rhythm of discord.com and a lime, near-black and off-white style with chunky cards (from the user's screenshot, `D:\Temp\claude\19922b445123c987\f4f2abcb-75e3-494c-83b1-76a2df28a4fc\images\2.png`), and add that style to the app as a theme. Replaces the "Animated Home" goals and continues its uncommitted work.
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-Not Started
+In Progress
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
+Themes (whole app):
+
+- A new **Lime** theme with the Space Grotesk font and large corners: light is off-white with near-black buttons and lime blocks, dark is near-black with lime accents
+- Lime is the starting theme; "Default" is renamed **Classic** and stays in the picker (visitors who never picked a theme, or picked Default before, see Lime)
+- Every theme follows the device's light/dark setting, including live changes, until the toggle is used; this replaces each theme's own starting mode, with no flash on load
+- Chunky style in every theme, in that theme's colors: outlined cards and main buttons with a thicker bottom edge, on the home page, dashboard and 404
+
+Home page, top to bottom:
+
+1. Header: logo, section links (hidden on phones), theme picker, toggle, **Open my stash**; turns solid on scroll
+2. Hero: large uppercase typing headline (the four current lines), short text and button; the user's hero image on the right with floating item cards, spinning stars and orbit rings; cards still dodge the cursor and fly into the image on click
+3. Ribbon of item types scrolling sideways, pausing on hover
+4. Four alternating image/text blocks: snippets and commands, prompts and AI, collections, themes
+5. Item type cards in alternating lime, dark and light; **no PRO tags**
+6. How it works: expandable steps (save, organize, find, reuse)
+7. Closing banner: big headline, button, closing image
+8. Footer: logo and links to real pages and sections only, ending in a giant full-width **DevStash** wordmark on a fade into the theme's accent (from the user's second screenshot)
+
+Quality:
+
+- Anything not built is labelled **Coming soon**: adding items, creating collections, pinning, search, AI, uploads, export
+- Lively motion: sections slide in on scroll, layers move at different speeds, scrolling ribbon, spinning and twinkling stars, bobbing hero image, cards lift on hover
+- Reduced motion turns all of it off; content stays visible without JavaScript
+- Images come from `public/home/` (`hero`, `snippets`, `prompts`, `collections`, `themes`, `closing`; PNG, WebP or SVG), with a themed placeholder showing the name until a file exists; the slot list and sizes are saved in `context/home-images.md`
+- Clicking the main button still opens `/dashboard` in under 1 second; modified clicks and no-JavaScript visits follow the link; Back shows the page reset
+- `/` stays static with no database queries
+- Only layout ideas are borrowed: no Discord or Positivus artwork, text, logos or fonts
+- Lint, tests and build pass
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Branch: `feature/animated-home` (existing, uncommitted)
+- Themes: `src/lib/theme.ts` with a new `theme.test.ts` (starting theme, system mode, stored choices), `themes.css` (Lime, highlight and edge colors), `globals.css` (`chunky` utility, animations), `layout.tsx`
+- Chunky style: `components/ui/button.tsx`, `CollectionCard`, `ItemCard`, `StatsCards`
+- Home: `components/home/` split by section, plus `Reveal`, a scroll-layer hook and a `next/image` slot component; replace `FeatureSection.tsx`; text in `home-content.ts`
+- Image sizes: hero 1200x1000, blocks 1000x750, closing 1600x700; transparent backgrounds work best, and images don't recolor with the theme
+- Docs: `README.md`, `CLAUDE.md`, `context/project-overview.md` (theme list and starting mode)
+- Reuse `TypingHeading`, `useCardMotion`, `card-motion.ts`, `FloatingCard`, `ItemTypeIcon`, `itemColorVar`, `reduced-motion.ts`, `Logo`, `ThemeSelector`, `ThemeToggle`; no new dependencies; counts and item types come from code
+- Discord layout reference: hero with text left and art right, alternating media/text rows, a marquee ribbon, a large closing headline, a header that turns solid on scroll, scroll parallax and twinkling stars
+- Read the images and fonts guides in `node_modules/next/dist/docs/` before writing code
+- Browser check: all themes in light and dark on `/`, `/dashboard` and the 404, text contrast, system light/dark with and without a saved choice, animations, click flight, Back, reduced motion, no JavaScript, with and without images, 1280, 768, 375, 340px and a short screen, no console errors
 
 ## History
 

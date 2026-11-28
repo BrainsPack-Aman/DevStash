@@ -20,6 +20,7 @@ import {
   subscribeToTheme,
   THEMES,
   type ThemeId,
+  watchSystemMode,
 } from "@/lib/theme";
 
 const getServerThemeId = (): ThemeId => "default";
@@ -27,7 +28,10 @@ const getServerThemeId = (): ThemeId => "default";
 export default function ThemeSelector() {
   const themeId = useSyncExternalStore(subscribeToTheme, getThemeId, getServerThemeId);
 
-  useLayoutEffect(restoreTheme, []);
+  useLayoutEffect(() => {
+    restoreTheme();
+    return watchSystemMode();
+  }, []);
 
   return (
     <DropdownMenu>

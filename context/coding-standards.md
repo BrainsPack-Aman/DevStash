@@ -69,7 +69,7 @@ Example v4 configuration:
 - Tailwind CSS for all styling
 - Use shadcn/ui components where applicable
 - No inline styles, except for values only known at runtime (e.g. item type colors, animation delays)
-- Dark mode first, light mode as option
+- Support light and dark modes; the device's setting decides until the user picks
 
 ## Database
 
