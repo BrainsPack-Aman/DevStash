@@ -1,46 +1,20 @@
-# Current Feature: Not Found Page
+# Current Feature
 
 <!-- feature name and short description -->
-
-A themed 404 page for every unmatched route, with two big eyes that look toward the cursor, modelled on the user's screenshot (`D:\Temp\claude\19922b445123c987\f4f2abcb-75e3-494c-83b1-76a2df28a4fc\images\1.png`).
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-In Progress
+Not Started
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
-- Every unmatched URL (including `/items/*`, `/collections` and `/collections/*`, which have no page yet) shows this page with status 404 and the title "Page not found | DevStash"
-- Layout: header, two big eyes (the right one slightly lower), "404, Page Not Found.", then a "Please Take Me Home" button
-- Header: DevStash logo on the left, theme picker and light/dark button on the right, no nav links
-- Page background is a light tint of the theme's accent over its background, so white eyes stand out even on white themes
-- White eyeballs in every theme, pupils in the theme accent; near-black pupils on Default dark and Vercel dark, whose accent is white
-- Heading uses the theme's heading font; the button uses the theme's accent and corner radius and links to `/dashboard`
-- Each pupil moves toward the cursor from its own centre and stays inside its eyeball; pupils start centred
-- Touch: the eyes look where you tap or drag
-- Reduced motion: the eyes still follow the cursor, without easing
-- The eyes are decorative (`aria-hidden`) and scale so everything fits on phones and short windows
-- `/dashboard` is unchanged
-- Lint, tests and build pass
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Branch: `feature/not-found-page`
-- `src/app/not-found.tsx` (new, server component): the root file handles unmatched URLs; `global-not-found.js` is not needed with one root layout
-- `src/components/not-found/CursorEyes.tsx` (new, client): `pointermove` / `pointerdown` on `window`, throttled with `requestAnimationFrame`, sets pupil transforms through refs (no re-render per move)
-- `src/lib/eye-tracking.ts` (new): pure `getPupilOffset(eyeCenter, pointer, maxDistance)`; tests in `eye-tracking.test.ts` (centred, near, far, direction)
-- `src/components/dashboard/Logo.tsx` (new): the "DS" mark and name moved out of `TopBar.tsx`, used by both
-- `globals.css` / `themes.css`: one `--eye-pupil` token (the accent), overridden for Default dark and Vercel dark
-- Add the new files to the Structure section of `CLAUDE.md`
-- Reuse `ThemeSelector`, `ThemeToggle`, `buttonVariants` and the `heading` utility; no new dependencies
-- Read the not-found guide in `node_modules/next/dist/docs/` before writing code; Next loads the root not-found's client components on every page, so keep the client part small
-- Browser check: `/nope`, `/collections`, `/items/snippets` and `/dashboard`; pupils with the pointer in each corner; all 9 themes in light and dark; 1280, 375 and 340px; the button; no console errors
 
 ## History
 
@@ -60,3 +34,4 @@ In Progress
 - **Theme selector:** A palette button in the top bar opens a "Theme" menu with Default, Vercel, Claude, Dracula, Nord, Monokai, GitHub and Midnight. Every theme has its own light and dark mode, switched by the sun/moon button; a theme opens in its signature mode (Claude and GitHub light, the others dark) and remembers the last one used. Themes are CSS token blocks (`src/app/themes.css`; Default stays in `globals.css`) registered in `src/lib/theme.ts`. The choice is stored in localStorage (`color-theme`, plus a mode per theme) and applied by the inline script before paint. Hardcoded stat, favorite and overlay colors became tokens, item type colors have their lightness limited per theme (`text-item` utility), scrollbars are themed, and screens under 360px show only the "DS" logo. Open follow-ups: the sun/moon icon can flicker on load in light mode, the keyboard highlight in the theme menu is faint, and Default keeps some low-contrast colors.
 - **Theme typography and Discord theme:** Switching themes now changes fonts and shape as well as colors. Each theme sets its heading, body and code fonts, corner radius and heading weight and letter spacing as CSS tokens (`--app-font-*`, `--heading-*`, `--radius`), and headings use the new `heading` utility or `font-heading`. Fonts are loaded with `next/font` in `src/app/fonts.ts` (free look-alikes for proprietary app fonts; GitHub uses the system fonts), and only Geist is preloaded. Added the Discord theme (light and dark, opens dark) with a blurple accent and its own top bar and sidebar surfaces (`--header-surface`, `--sidebar-surface`). Code previews now really use Geist Mono on the default theme, and the dashboard card grids no longer scroll sideways on phones. Open follow-ups: Geist is still preloaded on other themes, and in Discord light mode the mobile drawer is white while the desktop sidebar is light gray.
 - **Typing welcome heading:** The dashboard heading now types, holds and erases a rotating list of messages: the welcome, fixed phrases, and the item and collection counts from the database (left out when zero). It is built from `src/components/dashboard/TypingHeading.tsx`, with the message list in `src/lib/welcome-messages.ts` and the typing steps in `src/lib/typewriter.ts`, both unit tested. Reduced motion shows the static welcome, screen readers hear only the welcome, and the heading reserves the height of the longest message so the page does not jump. The heading and stats cards share one cached count query. Open follow-up: on phones the reserved second line leaves a gap under short messages.
+- **Not found page:** Every unmatched URL (including `/items/*` and `/collections/*`, which have no page yet) now shows a themed 404 page (`src/app/not-found.tsx`) with the logo, theme picker and light/dark button, two big eyes, and a "Please Take Me Home" button to the dashboard. The pupils follow the cursor, taps and finger drags (`src/components/not-found/CursorEyes.tsx`, with the math unit tested in `src/lib/eye-tracking.ts`), without easing under reduced motion. Pupils take the theme accent through `--eye-pupil`, kept near black on Default dark and Vercel dark. The logo moved to `src/components/dashboard/Logo.tsx`, shared with the top bar. Open follow-ups: pupils look soft against the white eyeballs in Monokai dark and Nord dark, and a 568x320 screen still scrolls by a few pixels.
