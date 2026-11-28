@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { FONT_VARIABLES } from "./fonts";
 import "./globals.css";
+import ThemeIcon from "@/components/ThemeIcon";
 import { DEFAULT_THEME_ID, THEME_INIT_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
@@ -20,7 +21,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <ThemeIcon />
+        {children}
+      </body>
     </html>
   );
 }
