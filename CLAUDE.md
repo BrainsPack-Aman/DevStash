@@ -50,6 +50,7 @@ Unit tests use Vitest (`vitest.config.mts`, Node environment) and sit next to th
   - `fonts.ts`: every font the themes use, loaded with `next/font`.
   - `dashboard/`: the `/dashboard` route. Its `layout.tsx` loads the sidebar data, and `page.tsx` renders the main area.
   - `not-found.tsx`: the 404 page for every URL that matches no route.
+  - `icon.svg` and `favicon.ico`: the browser tab icon in the Lime colors; once the page runs, `components/ThemeIcon.tsx` redraws it in the current theme's colors.
 - `src/components/dashboard/` holds the dashboard UI (shell, top bar, logo, sidebar, cards, theme selector and light/dark toggle).
 - `src/components/not-found/` holds the 404 page's cursor-following eyes.
 - `src/components/home/` holds the home page, one component per section, with its motion (floating cards, scroll layers, reveal on scroll) and image slots (see `context/home-images.md`).
@@ -58,7 +59,7 @@ Unit tests use Vitest (`vitest.config.mts`, Node environment) and sit next to th
   - `db/`: database queries (`collections.ts`, `items.ts`).
   - `prisma.ts` and `dns-fallback.ts`: the runtime database client (see Database).
   - `theme.ts`: the theme list, and how the choice is saved and applied (light or dark follows the device until the user picks).
-  - `item-type-icons.ts`, `item-type-colors.ts`, `sidebar-cookie.ts`, `format.ts`, `welcome-messages.ts`, `typewriter.ts`, `eye-tracking.ts`, `card-motion.ts`, `parallax.ts` and `reduced-motion.ts`: small helpers.
+  - `item-type-icons.ts`, `item-type-colors.ts`, `sidebar-cookie.ts`, `format.ts`, `welcome-messages.ts`, `typewriter.ts`, `eye-tracking.ts`, `card-motion.ts`, `parallax.ts`, `reduced-motion.ts` and `logo-mark.ts`: small helpers.
   - `home-content.ts` and `home-images.ts`: the home page's text and picture slots.
   - `mock-data.ts`: the placeholder current user, until authentication exists.
 - `src/types/` holds shared TypeScript types.
