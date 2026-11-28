@@ -2,6 +2,7 @@
 
 import { FolderPlus, Menu, Plus, Search } from "lucide-react";
 
+import Logo from "@/components/dashboard/Logo";
 import ThemeSelector from "@/components/dashboard/ThemeSelector";
 import ThemeToggle from "@/components/dashboard/ThemeToggle";
 import { Button } from "@/components/ui/button";
@@ -24,12 +25,7 @@ export default function TopBar({ onOpenMobileSidebar }: TopBarProps) {
   return (
     <header className="border-b bg-header-surface px-4 md:px-6">
       <div className="flex h-16 items-center gap-2 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-4">
-        <div className="flex shrink-0 items-center gap-2.5">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-            DS
-          </div>
-          <span className="heading text-lg max-[22.5rem]:sr-only">DevStash</span>
-        </div>
+        <Logo />
 
         <SearchField className="mx-auto hidden w-full max-w-md md:block" />
 
