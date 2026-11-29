@@ -19,3 +19,10 @@ export function findHomeImage(name: HomeImageName, exists: (file: string) => boo
   const file = EXTENSIONS.map((extension) => `${name}.${extension}`).find(exists);
   return file ? `/home/${file}` : null;
 }
+
+// An SVG marked `data-themed` on its root tag is placed in the page itself, so
+// the theme's colors and fonts reach it. Inline SVG can run code, so the mark is
+// only for artwork made for this app.
+export function isThemedSvg(markup: string) {
+  return /^<svg\b[^>]*\sdata-themed[\s=>]/.test(markup.trimStart());
+}
