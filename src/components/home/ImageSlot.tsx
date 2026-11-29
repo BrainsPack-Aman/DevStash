@@ -1,11 +1,20 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import Image from "next/image";
 import { ImageIcon } from "lucide-react";
 
-import { findHomeImage, HOME_IMAGES, type HomeImageName } from "@/lib/home-images";
+import { findHomeImage, HOME_IMAGES, isThemedSvg, type HomeImageName } from "@/lib/home-images";
 
-const fileExists = (file: string) => existsSync(path.join(process.cwd(), "public", "home", file));
+const filePath = (file: string) => path.join(process.cwd(), "public", "home", file);
+
+const fileExists = (file: string) => existsSync(filePath(file));
+
+// The markup of a themed SVG, or null for a picture shown as an ordinary image.
+function readThemedSvg(src: string | null) {
+  if (!src?.endsWith(".svg")) return null;
+  const markup = readFileSync(filePath(path.basename(src)), "utf8");
+  return isThemedSvg(markup) ? markup : null;
+}
 
 interface ImageSlotProps {
   name: HomeImageName;
@@ -17,10 +26,17 @@ interface ImageSlotProps {
 export default function ImageSlot({ name, preload = false }: ImageSlotProps) {
   const { width, height } = HOME_IMAGES[name];
   const src = findHomeImage(name, fileExists);
+  const themedSvg = readThemedSvg(src);
 
   return (
     <div className="relative w-full" style={{ aspectRatio: `${width} / ${height}` }}>
-      {src ? (
+      {themedSvg ? (
+        <div
+          aria-hidden
+          className="size-full *:size-full"
+          dangerouslySetInnerHTML={{ __html: themedSvg }}
+        />
+      ) : src ? (
         <Image
           src={src}
           alt=""
