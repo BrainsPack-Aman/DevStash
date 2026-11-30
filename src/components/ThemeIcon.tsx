@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 
+import { cacheLastIcon } from "@/lib/icon-cache";
 import { LOGO_BOX, LOGO_LINES, LOGO_VIEW } from "@/lib/logo-mark";
 import { subscribeToTheme } from "@/lib/theme";
 
@@ -37,9 +38,12 @@ function drawIcon(tile: string, mark: string) {
   return canvas.toDataURL("image/png");
 }
 
+// Most calls to showThemeIcon find the same colors, so the last icon is reused.
+const getIcon = cacheLastIcon(drawIcon);
+
 function showThemeIcon() {
   const style = getComputedStyle(document.documentElement);
-  const href = drawIcon(
+  const href = getIcon(
     style.getPropertyValue("--highlight"),
     style.getPropertyValue("--highlight-foreground"),
   );

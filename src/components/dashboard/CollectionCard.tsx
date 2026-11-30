@@ -2,8 +2,9 @@ import Link from "next/link";
 import { Star } from "lucide-react";
 
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
+import { DASHBOARD_CARD_CLASS } from "@/lib/card-styles";
 import { formatShortDate } from "@/lib/format";
-import { itemColorVar } from "@/lib/item-type-colors";
+import { itemColorVar, itemTintStyle } from "@/lib/item-type-colors";
 import type { DashboardCollection } from "@/types/dashboard";
 
 interface CollectionCardProps {
@@ -21,12 +22,12 @@ export default function CollectionCard({ collection, index = 0 }: CollectionCard
         ...(type ? { borderLeftColor: type.color } : null),
         animationDelay: `${index * 60}ms`,
       }}
-      className="group flex flex-col gap-3 rounded-xl border border-l-[3px] border-edge bg-card p-4 shadow-chunky animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-500 transition-[transform,box-shadow,border-color] hover:-translate-y-0.5 hover:[--chunk:8px] motion-reduce:animate-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+      className={`${DASHBOARD_CARD_CLASS} group flex flex-col gap-3 border-l-[3px]`}
     >
       <div className="flex items-start justify-between">
         <div
           className={`flex size-9 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-110 motion-reduce:transition-none ${type ? "text-item" : ""}`}
-          style={type ? { ...itemColorVar(type.color), backgroundColor: `${type.color}1f` } : undefined}
+          style={type ? itemTintStyle(type.color) : undefined}
         >
           <ItemTypeIcon iconName={type?.icon} className="size-4" />
         </div>
