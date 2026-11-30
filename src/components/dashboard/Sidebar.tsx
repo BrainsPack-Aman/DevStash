@@ -4,11 +4,11 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Folder, PanelLeft, Star, type LucideIcon } from "lucide-react";
 
+import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { itemColorVar } from "@/lib/item-type-colors";
-import { ITEM_TYPE_ICONS } from "@/lib/item-type-icons";
 import { currentUser } from "@/lib/mock-data";
 import type { SidebarSectionKey, SidebarSectionsOpen } from "@/lib/sidebar-cookie";
 import type { DashboardCollection, ItemType } from "@/types/dashboard";
@@ -232,39 +232,38 @@ export default function Sidebar({
         <section>
           <SectionLabel collapsed={collapsed}>Types</SectionLabel>
           <ul className="space-y-0.5">
-            {itemTypes.map((type) => {
-              const Icon = ITEM_TYPE_ICONS[type.icon];
-              return (
-                <li key={type.id}>
-                  <Link
-                    href={`/items/${type.slug}`}
-                    onClick={onNavigate}
-                    title={`${type.name}s`}
-                    className={linkClass}
-                  >
-                    {Icon && (
-                      <Icon className="text-item size-4 shrink-0" style={itemColorVar(type.color)} />
-                    )}
-                    {!collapsed && (
-                      <>
-                        <span className="flex flex-1 items-center gap-2">
-                          {type.name}s
-                          {PRO_TYPE_SLUGS.has(type.slug) && (
-                            <Badge
-                              variant="outline"
-                              className="h-4 px-1.5 text-[10px] tracking-wider text-muted-foreground"
-                            >
-                              PRO
-                            </Badge>
-                          )}
-                        </span>
-                        <span className="text-xs">{type.count}</span>
-                      </>
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
+            {itemTypes.map((type) => (
+              <li key={type.id}>
+                <Link
+                  href={`/items/${type.slug}`}
+                  onClick={onNavigate}
+                  title={`${type.name}s`}
+                  className={linkClass}
+                >
+                  <ItemTypeIcon
+                    iconName={type.icon}
+                    className="text-item size-4 shrink-0"
+                    style={itemColorVar(type.color)}
+                  />
+                  {!collapsed && (
+                    <>
+                      <span className="flex flex-1 items-center gap-2">
+                        {type.name}s
+                        {PRO_TYPE_SLUGS.has(type.slug) && (
+                          <Badge
+                            variant="outline"
+                            className="h-4 px-1.5 text-[10px] tracking-wider text-muted-foreground"
+                          >
+                            PRO
+                          </Badge>
+                        )}
+                      </span>
+                      <span className="text-xs">{type.count}</span>
+                    </>
+                  )}
+                </Link>
+              </li>
+            ))}
           </ul>
         </section>
 

@@ -5,3 +5,9 @@ import type { CSSProperties } from "react";
 export function itemColorVar(color: string) {
   return { "--item-color": color } as CSSProperties;
 }
+
+// `itemColorVar` plus a pale background of the same color (about 12% opacity).
+// The color must be a six-digit hex value.
+export function itemTintStyle(color: string): CSSProperties {
+  return { ...itemColorVar(color), backgroundColor: `${color}1f` };
+}

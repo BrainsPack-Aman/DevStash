@@ -1,8 +1,9 @@
 import { Pin, Star } from "lucide-react";
 
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
+import { DASHBOARD_CARD_CLASS } from "@/lib/card-styles";
 import { formatShortDate } from "@/lib/format";
-import { itemColorVar } from "@/lib/item-type-colors";
+import { itemTintStyle } from "@/lib/item-type-colors";
 import type { DashboardItem } from "@/types/dashboard";
 
 function getPreview(item: DashboardItem): string | undefined {
@@ -18,12 +19,12 @@ export default function ItemCard({ item, index = 0 }: { item: DashboardItem; ind
   return (
     <article
       style={{ borderLeftColor: type.color, animationDelay: `${index * 60}ms` }}
-      className="flex flex-col gap-3 rounded-xl border border-l-[3px] border-edge bg-card p-4 shadow-chunky animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-500 transition-[transform,box-shadow,border-color] hover:-translate-y-0.5 hover:[--chunk:8px] motion-reduce:animate-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+      className={`${DASHBOARD_CARD_CLASS} flex flex-col gap-3 border-l-[3px]`}
     >
       <div className="flex items-center justify-between gap-2">
         <span
           className="text-item inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium"
-          style={{ ...itemColorVar(type.color), backgroundColor: `${type.color}1f` }}
+          style={itemTintStyle(type.color)}
         >
           <ItemTypeIcon iconName={type.icon} className="size-3.5" />
           {type.name}
