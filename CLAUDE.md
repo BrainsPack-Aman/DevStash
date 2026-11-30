@@ -38,6 +38,28 @@ Prisma 7 + Neon PostgreSQL. Schema: `prisma/schema.prisma`; config (including th
 
 Unit tests use Vitest (`vitest.config.mts`, Node environment) and sit next to the code as `src/**/*.test.ts`. They cover server actions and utilities, not components.
 
+## Neon MCP
+
+Use these for every Neon MCP call in this project:
+
+| Setting | Value |
+| --- | --- |
+| Project | `DevStash-db`, `project_id`: `empty-term-42447093` |
+| Branch | development, `branch_id`: `br-solitary-leaf-bdn2ontc` |
+| Database | `neondb` |
+
+Production is branch `br-snowy-cake-bd8bl3y3` (endpoint `ep-cool-frost-bdexwjn0`). **Never touch it unless I explicitly say "production" in my request.**
+
+- Always pass `project_id`, and pass `branch_id` to every tool that accepts it. Production is the default branch, so leaving `branch_id` out targets production.
+- "Never touch" includes read-only queries, schema comparisons and connection strings.
+- Permission to use production covers only the request where I give it. It does not carry over to later requests.
+- Ask before any action that affects the whole project or could reach production, such as updating or deleting the project, changing the default branch, or restoring or deleting branches.
+- For temporary migration or tuning branches, set development as the parent, and confirm the parent before completing, because completing applies the changes to it.
+- Ask before destructive SQL or resetting the development branch.
+- Make schema changes through Prisma migrations (`npm run db:migrate`), not MCP SQL.
+- Do not use `.env.production` or run `npm run db:deploy` unless I explicitly say "production".
+- If these IDs don't work, stop and ask. Never fall back to another project or branch. Use the branch ID, not its name (the name has a trailing space).
+
 ## Next.js version caveat
 
 `next` is 16.x, which has breaking changes from older versions. Before writing Next.js code, read the relevant guide in `node_modules/next/dist/docs/` (see [AGENTS.md](AGENTS.md)) and heed deprecation notices rather than relying on prior knowledge.
