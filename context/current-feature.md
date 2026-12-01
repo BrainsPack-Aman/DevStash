@@ -1,52 +1,20 @@
-# Current Feature: Auth Credentials (Email/Password Provider)
+# Current Feature
 
 <!-- feature name and short description -->
-
-Add a Credentials provider for email/password sign-in, with registration.
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-In Progress
+Not Started
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
-- Hash passwords with bcryptjs (already installed)
-- Add a password field to the User model through a migration, only if one is not already there
-- Add a Credentials provider placeholder (`authorize: () => null`) to `src/auth.config.ts`
-- Override the Credentials provider in `src/auth.ts` with bcrypt validation
-- Create `POST /api/auth/register`:
-  - Accept `name`, `email`, `password` and `confirmPassword`
-  - Check that the passwords match
-  - Check whether the user already exists
-  - Hash the password and create the user in the database
-  - Return a success or error response
-- Email/password sign-in at `/api/auth/signin` redirects to `/dashboard`
-- GitHub sign-in still works
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Spec: `context/features/auth-phase-2-spec.md`
-- The User model already has `hashedPassword String?` (created in the init migration), so no migration should be needed.
-- Split pattern: `auth.config.ts` stays edge-compatible with only the placeholder; the database and bcrypt logic live in `auth.ts`.
-- The seed hashes the demo user's password with 12 rounds (`BCRYPT_ROUNDS` in `prisma/seed-data.ts`); registration should match.
-- Testing:
-  1. Register with curl:
-     ```bash
-     curl -X POST http://localhost:3000/api/auth/register \
-       -H "Content-Type: application/json" \
-       -d '{"name":"Test","email":"test@test.com","password":"password123","confirmPassword":"password123"}'
-     ```
-  2. Go to `/api/auth/signin`
-  3. Sign in with email and password
-  4. Check the redirect to `/dashboard`
-  5. Check that GitHub sign-in still works
-- Reference: https://authjs.dev/getting-started/authentication/credentials
 
 ## History
 
@@ -71,3 +39,4 @@ In Progress
 - **Logo and themed tab icon:** The shared logo (`src/components/dashboard/Logo.tsx`) is now code brackets dropping into a stash box, beside the DevStash name, replacing the "DS" square in the home page header and footer, the dashboard and the 404 page. The tile takes the theme's accent (lime on Lime). The browser tab icon is the same mark (`src/app/icon.svg` and `favicon.ico`), and `src/components/ThemeIcon.tsx` redraws it in the current theme and mode, with the shapes shared through `src/lib/logo-mark.ts`. Open follow-ups: the tab icon shows lime until the page runs, and it has not been tried in Firefox or Safari.
 - **Home page mockups:** Filled the six home page picture slots with SVG mockups of the planned screens (`public/home/`): dashboard, snippets and commands, a prompt with AI actions, collections, four themes, and search. They follow the current theme's colors, fonts and corner radius: `ImageSlot` places an SVG marked `data-themed` inline (checked by `isThemedSvg` in `src/lib/home-images.ts`, unit tested), while other image files still load as images. `themes.svg` keeps the colors of the themes it shows. Open follow-ups: replace the mockups with real screenshots as pages are built, and the mockup code colors are pale in Classic light.
 - **Auth setup (NextAuth + GitHub):** Added Auth.js v5 (`next-auth@beta`) with the Prisma adapter, GitHub sign-in and JWT sessions, split into `src/auth.config.ts` (providers only, used by the proxy) and `src/auth.ts` (adapter and a session callback that sets `user.id`, typed in `src/types/next-auth.d.ts`). `src/proxy.ts` redirects signed-out visitors of `/dashboard` and its subpaths to NextAuth's default sign-in page. It needs `AUTH_SECRET`, `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET`, plus `AUTH_TRUST_HOST=true` under `npm run start` or self-hosting. No migration was needed. Open follow-ups: the dashboard still shows the demo user's data and the mock user whoever signs in, there is no sign-out button, and auth has no unit tests.
+- **Auth credentials (email/password):** Added the Credentials provider, as a placeholder in `src/auth.config.ts` that `src/auth.ts` replaces with the bcrypt check (`src/lib/credentials.ts`), and `POST /api/auth/register` (name, email, password, confirmPassword; returns `{ success, data | error }` with 201, 400, 409 or 500). Input is validated with Zod (newly added; passwords are 8 characters to 72 bytes), email lookups ignore case (`src/lib/db/users.ts`) and new emails are stored in lowercase. Auth.js sign-ins that would land on `/` now go to `/dashboard` (`src/lib/auth-redirect.ts`), so a future sign-out button needs a different destination or a change to that rule. Registration, the password check and the redirect are unit tested. No migration was needed. Open follow-ups: there is no registration page, email verification or rate limiting, an email can use only one of GitHub or password, and a full GitHub sign-in was not re-tested (only the redirect to GitHub).
