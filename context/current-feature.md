@@ -1,20 +1,52 @@
-# Current Feature
+# Current Feature: Auth Credentials (Email/Password Provider)
 
 <!-- feature name and short description -->
+
+Add a Credentials provider for email/password sign-in, with registration.
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-Not Started
+In Progress
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
+- Hash passwords with bcryptjs (already installed)
+- Add a password field to the User model through a migration, only if one is not already there
+- Add a Credentials provider placeholder (`authorize: () => null`) to `src/auth.config.ts`
+- Override the Credentials provider in `src/auth.ts` with bcrypt validation
+- Create `POST /api/auth/register`:
+  - Accept `name`, `email`, `password` and `confirmPassword`
+  - Check that the passwords match
+  - Check whether the user already exists
+  - Hash the password and create the user in the database
+  - Return a success or error response
+- Email/password sign-in at `/api/auth/signin` redirects to `/dashboard`
+- GitHub sign-in still works
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec: `context/features/auth-phase-2-spec.md`
+- The User model already has `hashedPassword String?` (created in the init migration), so no migration should be needed.
+- Split pattern: `auth.config.ts` stays edge-compatible with only the placeholder; the database and bcrypt logic live in `auth.ts`.
+- The seed hashes the demo user's password with 12 rounds (`BCRYPT_ROUNDS` in `prisma/seed-data.ts`); registration should match.
+- Testing:
+  1. Register with curl:
+     ```bash
+     curl -X POST http://localhost:3000/api/auth/register \
+       -H "Content-Type: application/json" \
+       -d '{"name":"Test","email":"test@test.com","password":"password123","confirmPassword":"password123"}'
+     ```
+  2. Go to `/api/auth/signin`
+  3. Sign in with email and password
+  4. Check the redirect to `/dashboard`
+  5. Check that GitHub sign-in still works
+- Reference: https://authjs.dev/getting-started/authentication/credentials
 
 ## History
 
