@@ -1,0 +1,34 @@
+import { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
+import type { RegisteredUser } from "@/types/auth";
+
+/**
+ * Finds a user by email, ignoring case, because accounts created through GitHub
+ * keep the capitals GitHub sends. `email` must already be lowercase.
+ */
+export async function findUserByEmail(email: string) {
+  // The insensitive filter is a SQL pattern match, where "_" and "%" are
+  // wildcards, so the results are checked again here.
+  const matches = await prisma.user.findMany({
+    where: { email: { equals: email, mode: "insensitive" } },
+    select: { id: true, name: true, email: true, image: true, hashedPassword: true },
+  });
+  return matches.find((user) => user.email.toLowerCase() === email) ?? null;
+}
+
+/** Creates an email/password user, or returns null when the email is taken. */
+export async function createPasswordUser(data: {
+  name: string;
+  email: string;
+  hashedPassword: string;
+}): Promise<RegisteredUser | null> {
+  try {
+    return await prisma.user.create({ data, select: { id: true, name: true, email: true } });
+  } catch (error) {
+    // Another request registered the same email first (unique constraint).
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return null;
+    }
+    throw error;
+  }
+}

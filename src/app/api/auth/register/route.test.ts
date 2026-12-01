@@ -1,0 +1,103 @@
+import { compare } from "bcryptjs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createPasswordUser, findUserByEmail } from "@/lib/db/users";
+
+import { POST } from "./route";
+
+vi.mock("@/lib/db/users", () => ({
+  findUserByEmail: vi.fn(),
+  createPasswordUser: vi.fn(),
+}));
+
+const valid = {
+  name: "Test",
+  email: "test@test.com",
+  password: "password123",
+  confirmPassword: "password123",
+};
+
+function register(body: unknown) {
+  const text = typeof body === "string" ? body : JSON.stringify(body);
+  return POST(new Request("http://localhost/api/auth/register", { method: "POST", body: text }));
+}
+
+describe("POST /api/auth/register", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(findUserByEmail).mockResolvedValue(null);
+    vi.mocked(createPasswordUser).mockImplementation(async ({ name, email }) => ({ id: "u1", name, email }));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("creates the user with a hashed password and does not return the hash", async () => {
+    const response = await register({ ...valid, email: "  Test@Test.com " });
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({
+      success: true,
+      data: { id: "u1", name: "Test", email: "test@test.com" },
+    });
+
+    const [created] = vi.mocked(createPasswordUser).mock.calls[0];
+    expect(created.hashedPassword).toMatch(/^\$2[aby]\$12\$/);
+    expect(await compare(valid.password, created.hashedPassword)).toBe(true);
+  });
+
+  it.each([
+    ["a body that is not JSON", "not json", "Send a JSON object with name, email, password and confirmPassword."],
+    ["a missing name", { ...valid, name: undefined }, "Name is required."],
+    ["a blank name", { ...valid, name: "   " }, "Name is required."],
+    ["an invalid email", { ...valid, email: "test" }, "Enter a valid email address."],
+    ["a short password", { ...valid, password: "short", confirmPassword: "short" }, "Password must be at least 8 characters."],
+    [
+      "a password bcrypt would cut off",
+      { ...valid, password: "a".repeat(73), confirmPassword: "a".repeat(73) },
+      "Password must be 72 bytes or fewer.",
+    ],
+    ["passwords that differ", { ...valid, confirmPassword: "password124" }, "Passwords do not match."],
+  ])("rejects %s", async (_case, body, error) => {
+    const response = await register(body);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ success: false, error });
+    expect(createPasswordUser).not.toHaveBeenCalled();
+  });
+
+  it("rejects an email that is already registered", async () => {
+    vi.mocked(findUserByEmail).mockResolvedValue({
+      id: "u0",
+      name: "Existing",
+      email: valid.email,
+      image: null,
+      hashedPassword: null,
+    });
+
+    const response = await register(valid);
+
+    expect(response.status).toBe(409);
+    expect(createPasswordUser).not.toHaveBeenCalled();
+  });
+
+  it("rejects an email taken between the check and the insert", async () => {
+    vi.mocked(createPasswordUser).mockResolvedValue(null);
+
+    expect((await register(valid)).status).toBe(409);
+  });
+
+  it("hides database errors", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(findUserByEmail).mockRejectedValue(new Error("connection refused"));
+
+    const response = await register(valid);
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({
+      success: false,
+      error: "Could not create the account. Please try again.",
+    });
+  });
+});
