@@ -1,6 +1,10 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
 
+import { auth } from "@/auth";
+import { SIGN_IN_PATH } from "@/lib/auth-routes";
 import { getAllCollections } from "@/lib/db/collections";
 import { getSystemItemTypes } from "@/lib/db/items";
 import DashboardShell from "@/components/dashboard/DashboardShell";
@@ -15,6 +19,14 @@ async function ShellWithPreferences({ children }: { children: React.ReactNode })
   // Read the request cookies first: that opts this layout out of prerendering
   // before any database query starts.
   const cookieStore = await cookies();
+  // Reading the session uses random values, so it has to wait for a real request.
+  await connection();
+  // The proxy already turns signed-out visitors away; this also gives the user.
+  const session = await auth();
+  if (!session?.user?.email) {
+    redirect(SIGN_IN_PATH);
+  }
+  const { name, email, image } = session.user;
   const [itemTypes, collections] = await Promise.all([getSystemItemTypes(), getAllCollections()]);
   const initialCollapsed = cookieStore.get(SIDEBAR_COLLAPSED_COOKIE)?.value === "true";
   const initialSectionsOpen = Object.fromEntries(
@@ -27,6 +39,7 @@ async function ShellWithPreferences({ children }: { children: React.ReactNode })
       initialSectionsOpen={initialSectionsOpen}
       itemTypes={itemTypes}
       collections={collections}
+      user={{ name: name ?? null, email, image: image ?? null }}
     >
       {children}
     </DashboardShell>

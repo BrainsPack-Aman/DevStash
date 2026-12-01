@@ -5,6 +5,30 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Screen sizes the sign-in and register pages adjust to, to avoid scrolling. */
+@custom-variant short (@media (max-height: 56rem));
+@custom-variant shortest (@media (max-height: 40rem));
+@custom-variant short-phone (@media (max-width: 40rem) and (max-height: 48rem));
+
+/* Sign-in and register sizes follow the window height, so the form is as roomy
+   as it can be while the page still fits. */
+.auth-page {
+    --auth-header: clamp(3rem, 7.5dvh, 4rem);
+    --auth-field: clamp(2rem, 5.6dvh, 2.75rem);
+    --auth-gap: clamp(0.5rem, 1.9dvh, 1.125rem);
+    --auth-pad: clamp(1rem, 3.2dvh, 2rem);
+    --auth-split: clamp(1rem, 3.5dvh, 3rem);
+}
+
+/* Narrow screens wrap the tip onto more lines, so short phones get less room. */
+@media (max-width: 40rem) and (max-height: 48rem) {
+    .auth-page {
+        --auth-field: 2.25rem;
+        --auth-gap: 0.5rem;
+        --auth-split: 1rem;
+    }
+}
+
 @theme inline {
     --font-heading: var(--app-font-heading);
     --font-sans: var(--app-font-sans);
