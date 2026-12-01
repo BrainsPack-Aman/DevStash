@@ -1,45 +1,20 @@
-# Current Feature: Auth Setup - NextAuth + GitHub Provider
+# Current Feature
 
-Set up NextAuth v5 with the Prisma adapter and GitHub OAuth, using NextAuth's default pages for testing. Spec: `context/features/auth-phase-1-spec.md`.
+<!-- feature name and short description -->
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-In Progress
+Not Started
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
-- Install NextAuth v5 (`next-auth@beta`) and `@auth/prisma-adapter`
-- Use the split auth config pattern for edge compatibility:
-  - `src/auth.config.ts`: edge-compatible config (providers only, no adapter)
-  - `src/auth.ts`: full config with the Prisma adapter and JWT strategy
-- Add the GitHub OAuth provider
-- Add `src/app/api/auth/[...nextauth]/route.ts`, exporting the handlers from `auth.ts`
-- Protect `/dashboard/*` routes with the Next.js 16 proxy (`src/proxy.ts`)
-- Redirect unauthenticated users to sign-in
-- Add `src/types/next-auth.d.ts` to extend the Session type with `user.id`
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Use Context7 to verify the newest config and conventions.
-- Use `next-auth@beta` (`@latest` installs v4).
-- The proxy file must be at `src/proxy.ts` (same level as `app/`).
-- Use a named export, `export const proxy = auth(...)`, not a default export.
-- Use `session: { strategy: 'jwt' }` with the split config pattern.
-- Don't set a custom `pages.signIn`; use NextAuth's default page.
-- Environment variables: `AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`.
-- Testing:
-  1. Go to `/dashboard`: it should redirect to sign-in.
-  2. Click "Sign in with GitHub".
-  3. Verify the redirect back to `/dashboard` after signing in.
-- References:
-  - Edge compatibility: https://authjs.dev/getting-started/installation#edge-compatibility
-  - Prisma adapter: https://authjs.dev/getting-started/adapters/prisma
 
 ## History
 
@@ -63,3 +38,4 @@ In Progress
 - **Home page redesign and Lime theme:** `/` is now an animated landing page (`src/components/home/`, text in `src/lib/home-content.ts`): a sticky header, a hero with a typed headline and floating item cards that dodge the cursor and fly into the image on the way to the dashboard, a scrolling ribbon, four image and text blocks, item type cards, expandable steps, a closing banner and a footer with a full-width DevStash wordmark. Anything not built is labelled "Coming soon". Pictures go in `public/home/` (see `context/home-images.md`); placeholders show until they are added. Added the **Lime** theme, now the starting theme, and renamed Default to **Classic**. Every theme follows the device's light or dark setting until the user picks a mode, and cards and main buttons have a chunky outlined style in every theme. Space Grotesk is now the preloaded font. Open follow-ups: the typing headline leaves a gap under short lines on phones, and Classic's dashboard type labels have low contrast.
 - **Logo and themed tab icon:** The shared logo (`src/components/dashboard/Logo.tsx`) is now code brackets dropping into a stash box, beside the DevStash name, replacing the "DS" square in the home page header and footer, the dashboard and the 404 page. The tile takes the theme's accent (lime on Lime). The browser tab icon is the same mark (`src/app/icon.svg` and `favicon.ico`), and `src/components/ThemeIcon.tsx` redraws it in the current theme and mode, with the shapes shared through `src/lib/logo-mark.ts`. Open follow-ups: the tab icon shows lime until the page runs, and it has not been tried in Firefox or Safari.
 - **Home page mockups:** Filled the six home page picture slots with SVG mockups of the planned screens (`public/home/`): dashboard, snippets and commands, a prompt with AI actions, collections, four themes, and search. They follow the current theme's colors, fonts and corner radius: `ImageSlot` places an SVG marked `data-themed` inline (checked by `isThemedSvg` in `src/lib/home-images.ts`, unit tested), while other image files still load as images. `themes.svg` keeps the colors of the themes it shows. Open follow-ups: replace the mockups with real screenshots as pages are built, and the mockup code colors are pale in Classic light.
+- **Auth setup (NextAuth + GitHub):** Added Auth.js v5 (`next-auth@beta`) with the Prisma adapter, GitHub sign-in and JWT sessions, split into `src/auth.config.ts` (providers only, used by the proxy) and `src/auth.ts` (adapter and a session callback that sets `user.id`, typed in `src/types/next-auth.d.ts`). `src/proxy.ts` redirects signed-out visitors of `/dashboard` and its subpaths to NextAuth's default sign-in page. It needs `AUTH_SECRET`, `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET`, plus `AUTH_TRUST_HOST=true` under `npm run start` or self-hosting. No migration was needed. Open follow-ups: the dashboard still shows the demo user's data and the mock user whoever signs in, there is no sign-out button, and auth has no unit tests.
