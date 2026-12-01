@@ -70,10 +70,13 @@ Production is branch `br-snowy-cake-bd8bl3y3` (endpoint `ep-cool-frost-bdexwjn0`
   - `layout.tsx` (root layout, runs the theme script before first paint) and `page.tsx` (the animated home page).
   - `globals.css` (Tailwind import, design tokens, animations and the Classic theme) and `themes.css` (the named themes; Lime is the starting one).
   - `fonts.ts`: every font the themes use, loaded with `next/font`.
-  - `dashboard/`: the `/dashboard` route. Its `layout.tsx` loads the sidebar data, and `page.tsx` renders the main area.
+  - `dashboard/`: the `/dashboard` route. Its `layout.tsx` loads the signed-in user and the sidebar data, and `page.tsx` renders the main area.
+  - `(auth)/`: the `/sign-in` and `/register` pages and their shared layout.
   - `not-found.tsx`: the 404 page for every URL that matches no route.
   - `icon.svg` and `favicon.ico`: the browser tab icon in the Lime colors; once the page runs, `components/ThemeIcon.tsx` redraws it in the current theme's colors.
 - `src/components/dashboard/` holds the dashboard UI (shell, top bar, logo, sidebar, cards, theme selector and light/dark toggle).
+- `src/components/auth/` holds the sign-in and register forms and the "Did you know?" tip card under them (text in `src/lib/auth-tips.ts`); their sizes follow the window height through the `auth-page` variables in `globals.css`. `src/components/user/` holds the shared user avatar (picture or initials).
+- `src/actions/auth.ts` holds the sign-in and sign-out server actions.
 - `src/components/not-found/` holds the 404 page's cursor-following eyes.
 - `src/components/home/` holds the home page, one component per section, with its motion (floating cards, scroll layers, reveal on scroll) and image slots (see `context/home-images.md`).
 - `src/components/ui/` holds the shadcn/ui components.
@@ -83,7 +86,7 @@ Production is branch `br-snowy-cake-bd8bl3y3` (endpoint `ep-cool-frost-bdexwjn0`
   - `theme.ts`: the theme list, and how the choice is saved and applied (light or dark follows the device until the user picks).
   - `item-type-icons.ts`, `item-type-colors.ts`, `sidebar-cookie.ts`, `format.ts`, `welcome-messages.ts`, `typewriter.ts`, `eye-tracking.ts`, `card-motion.ts`, `parallax.ts`, `reduced-motion.ts` and `logo-mark.ts`: small helpers.
   - `home-content.ts` and `home-images.ts`: the home page's text and picture slots.
-  - `mock-data.ts`: the placeholder current user, until authentication exists.
+  - `mock-data.ts`: the placeholder user whose name the dashboard welcome heading still uses.
 - `src/types/` holds shared TypeScript types.
 - `prisma/` holds the schema, migrations and seed script; `scripts/` holds the database helper scripts.
 - `context/` holds the project docs and feature specs.

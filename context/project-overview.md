@@ -671,7 +671,7 @@ export const ITEM_TYPE_ICONS: Record<string, LucideIcon> = {
 | Route                     | Purpose                                   |
 | ------------------------- | ----------------------------------------- |
 | `/`                       | Marketing / landing page                  |
-| `/sign-in`, `/sign-up`    | Auth                                      |
+| `/sign-in`, `/register`   | Auth                                      |
 | `/dashboard`              | Collections grid + recent / pinned items  |
 | `/items/[type]`           | Items of a type, e.g. `/items/snippets`   |
 | `/collections`            | All collections                           |

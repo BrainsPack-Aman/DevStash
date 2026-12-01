@@ -11,6 +11,7 @@ import {
   type SidebarSectionKey,
   type SidebarSectionsOpen,
 } from "@/lib/sidebar-cookie";
+import type { SessionUser } from "@/types/auth";
 import type { DashboardCollection, ItemType } from "@/types/dashboard";
 
 interface DashboardShellProps {
@@ -19,6 +20,7 @@ interface DashboardShellProps {
   initialSectionsOpen: SidebarSectionsOpen;
   itemTypes: ItemType[];
   collections: DashboardCollection[];
+  user: SessionUser;
 }
 
 export default function DashboardShell({
@@ -27,6 +29,7 @@ export default function DashboardShell({
   initialSectionsOpen,
   itemTypes,
   collections,
+  user,
 }: DashboardShellProps) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [sectionsOpen, setSectionsOpen] = useState(initialSectionsOpen);
@@ -60,6 +63,7 @@ export default function DashboardShell({
             onToggleSection={toggleSection}
             itemTypes={itemTypes}
             collections={collections}
+            user={user}
           />
         </aside>
         <main className="flex-1 overflow-y-auto p-6">{children}</main>
@@ -76,6 +80,7 @@ export default function DashboardShell({
             onToggleSection={toggleSection}
             itemTypes={itemTypes}
             collections={collections}
+            user={user}
             onNavigate={() => setMobileOpen(false)}
           />
         </SheetContent>

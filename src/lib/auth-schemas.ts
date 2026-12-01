@@ -12,7 +12,7 @@ const email = z
 
 export const signInSchema = z.object({
   email,
-  password: z.string().min(1),
+  password: z.string({ error: "Password is required." }).min(1, "Password is required."),
 });
 
 export const registerSchema = z

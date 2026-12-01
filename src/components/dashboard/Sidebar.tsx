@@ -5,12 +5,13 @@ import Link from "next/link";
 import { ChevronDown, Folder, PanelLeft, Star, type LucideIcon } from "lucide-react";
 
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
+import SidebarUser from "@/components/dashboard/SidebarUser";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { itemColorVar } from "@/lib/item-type-colors";
-import { currentUser } from "@/lib/mock-data";
 import type { SidebarSectionKey, SidebarSectionsOpen } from "@/lib/sidebar-cookie";
+import type { SessionUser } from "@/types/auth";
 import type { DashboardCollection, ItemType } from "@/types/dashboard";
 
 type Collection = DashboardCollection;
@@ -20,6 +21,7 @@ interface SidebarProps {
   onToggleSection: (key: SidebarSectionKey) => void;
   itemTypes: ItemType[];
   collections: Collection[];
+  user: SessionUser;
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
   onNavigate?: () => void;
@@ -70,11 +72,6 @@ function buildCollectionSections(collections: Collection[]): CollectionSection[]
     },
   ];
 }
-
-const initials = currentUser.name
-  .split(" ")
-  .map((part) => part[0])
-  .join("");
 
 const LINK_CLASS =
   "flex items-center gap-3 rounded-md px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
@@ -208,6 +205,7 @@ export default function Sidebar({
   collapsed = false,
   onToggleCollapsed,
   onNavigate,
+  user,
 }: SidebarProps) {
   const linkClass = `${LINK_CLASS} ${collapsed ? "justify-center" : ""}`;
   const collectionSections = buildCollectionSections(collections);
@@ -297,18 +295,7 @@ export default function Sidebar({
       </nav>
 
       <div className={`flex items-center gap-3 border-t p-3 ${collapsed ? "justify-center" : ""}`}>
-        <div
-          title={currentUser.name}
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold"
-        >
-          {initials}
-        </div>
-        {!collapsed && (
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{currentUser.name}</p>
-            <p className="truncate text-xs text-muted-foreground">{currentUser.email}</p>
-          </div>
-        )}
+        <SidebarUser user={user} collapsed={collapsed} onNavigate={onNavigate} />
       </div>
     </div>
   );

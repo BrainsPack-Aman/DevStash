@@ -1,20 +1,58 @@
-# Current Feature
+# Current Feature: Auth UI - Sign In, Register & Sign Out
 
 <!-- feature name and short description -->
+
+Replace the NextAuth default pages with custom UI, and show the signed-in user at the bottom of the sidebar.
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-Not Started
+In Progress
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
+- Custom sign-in page at `/sign-in`, replacing the NextAuth default:
+  - Email and password fields
+  - "Sign in with GitHub" button
+  - Link to the register page
+  - Form validation and error display
+- Register page at `/register`:
+  - Name, email, password and confirm password fields
+  - Validation (passwords match, email format)
+  - Submits to `/api/auth/register`
+  - Redirects to sign-in on success
+- Bottom of the sidebar shows the signed-in user:
+  - Avatar (GitHub image, or initials as the fallback)
+  - Display name and email
+  - Dropdown (opening upward) with a "Sign out" link
+  - A way to get to `/profile` from the user area
+- Reusable avatar component that handles both the image and the initials cases (e.g. "Brad Traversy" → "BT")
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Spec: `context/features/auth-phase-3-spec.md`.
+- Testing from the spec: `/sign-in` renders the custom page; GitHub and email/password sign-in both work; the avatar shows the GitHub image or initials; clicking it opens the dropdown; "Sign out" logs out and redirects; `/register` creates an account and redirects to sign-in.
+
+Decisions on points the spec leaves open:
+
+- The spec says clicking the avatar opens the dropdown, and also that clicking the icon goes to `/profile`. The avatar links to `/profile`, and the name beside it opens the dropdown. In the collapsed sidebar the avatar opens a menu with "Profile" and "Sign out".
+- There is no `/profile` page and the spec does not ask for one, so the link shows the 404 page for now.
+- The sidebar shows both the name and the email.
+- Testing step 4 says "top bar"; the avatar goes at the bottom of the sidebar, as the requirements say.
+- Sign-out redirects to `/sign-in`.
+
+Current code:
+
+- `src/proxy.ts` redirects to `/api/auth/signin`; it and the Auth.js `pages` config need to point to `/sign-in`.
+- `src/components/dashboard/Sidebar.tsx` and `src/app/dashboard/page.tsx` (welcome name) read the mock user from `src/lib/mock-data.ts`. The spec covers only the sidebar.
+- Dashboard data still comes from the demo user (`src/lib/db/`), whoever signs in.
+- `POST /api/auth/register` and the Zod schemas (`src/lib/auth-schemas.ts`) already exist.
+- shadcn/ui `dropdown-menu`, `input` and `button` are installed.
 
 ## History
 

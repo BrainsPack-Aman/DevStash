@@ -1,0 +1,93 @@
+"use client";
+
+import { startTransition } from "react";
+import Link from "next/link";
+import { ChevronUp, LogOut, UserRound } from "lucide-react";
+
+import { signOutUser } from "@/actions/auth";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import UserAvatar from "@/components/user/UserAvatar";
+import { PROFILE_PATH } from "@/lib/auth-routes";
+import type { SessionUser } from "@/types/auth";
+
+const FOCUS_RING = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+
+interface SidebarUserProps {
+  user: SessionUser;
+  collapsed: boolean;
+  onNavigate?: () => void;
+}
+
+function SignOutItem() {
+  return (
+    <DropdownMenuItem onClick={() => startTransition(() => signOutUser())}>
+      <LogOut />
+      Sign out
+    </DropdownMenuItem>
+  );
+}
+
+// The narrow sidebar has room for the avatar only, so it opens the whole menu.
+function CollapsedUser({ user }: { user: SessionUser }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="Account menu"
+        title={user.name ?? user.email}
+        className={`rounded-full ${FOCUS_RING}`}
+      >
+        <UserAvatar user={user} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" className="w-44">
+        <DropdownMenuItem render={<Link href={PROFILE_PATH} />}>
+          <UserRound />
+          Profile
+        </DropdownMenuItem>
+        <SignOutItem />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+// The bottom of the sidebar: the avatar goes to the profile, and the name
+// beside it opens the account menu.
+export default function SidebarUser({ user, collapsed, onNavigate }: SidebarUserProps) {
+  if (collapsed) {
+    return <CollapsedUser user={user} />;
+  }
+
+  return (
+    <>
+      <Link
+        href={PROFILE_PATH}
+        onClick={onNavigate}
+        aria-label="Profile"
+        title="Profile"
+        className={`rounded-full ${FOCUS_RING}`}
+      >
+        <UserAvatar user={user} />
+      </Link>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          className={`flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-left transition-colors hover:bg-accent ${FOCUS_RING}`}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium">{user.name ?? user.email}</span>
+            {user.name && (
+              <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
+            )}
+          </span>
+          <ChevronUp aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="top" align="end">
+          <SignOutItem />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  );
+}

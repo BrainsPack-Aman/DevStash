@@ -1,4 +1,5 @@
-// Placeholder for the signed-in user, until authentication exists.
+// Placeholder user for the dashboard welcome heading. The sidebar shows the real
+// signed-in user.
 
 import type { CurrentUser } from "@/types/dashboard";
 

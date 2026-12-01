@@ -8,3 +8,27 @@ export interface RegisteredUser {
 export type RegisterResponse =
   | { success: true; data: RegisteredUser }
   | { success: false; error: string };
+
+export interface RegisterInput {
+  name: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+}
+
+/** The signed-in user, as shown in the UI. */
+export interface SessionUser {
+  name: string | null;
+  email: string;
+  image: string | null;
+}
+
+/** Validation messages keyed by field name. */
+export type FieldErrors = Partial<Record<string, string>>;
+
+/** Result of the email/password sign-in action. */
+export interface SignInState {
+  success: boolean;
+  error?: string;
+  fieldErrors?: FieldErrors;
+}

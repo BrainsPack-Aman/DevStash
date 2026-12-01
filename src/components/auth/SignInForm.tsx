@@ -1,0 +1,56 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { useRouter } from "next/navigation";
+
+import { signInWithCredentials } from "@/actions/auth";
+import { AUTH_BUTTON_CLASS, FORM_CLASS } from "@/components/auth/form-classes";
+import FormAlert from "@/components/auth/FormAlert";
+import FormField from "@/components/auth/FormField";
+import { Button } from "@/components/ui/button";
+
+interface SignInFormProps {
+  callbackUrl?: string;
+  // An error carried in the URL, shown until the form is submitted.
+  initialError: string | null;
+}
+
+function SignInFields({ callbackUrl, initialError }: SignInFormProps) {
+  const [state, formAction, pending] = useActionState(signInWithCredentials, null);
+  // Controlled, so a failed attempt keeps the email. The password clears.
+  const [email, setEmail] = useState("");
+  const error = state ? state.error : initialError;
+
+  return (
+    <form action={formAction} noValidate className={FORM_CLASS}>
+      {error && <FormAlert>{error}</FormAlert>}
+      <input type="hidden" name="callbackUrl" value={callbackUrl ?? ""} />
+      <FormField
+        label="Email"
+        name="email"
+        type="email"
+        autoComplete="email"
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+        error={state?.fieldErrors?.email}
+      />
+      <FormField
+        label="Password"
+        name="password"
+        type="password"
+        autoComplete="current-password"
+        error={state?.fieldErrors?.password}
+      />
+      <Button type="submit" size="lg" disabled={pending} className={AUTH_BUTTON_CLASS}>
+        {pending ? "Signing in…" : "Sign in"}
+      </Button>
+    </form>
+  );
+}
+
+// Next.js keeps pages in memory after leaving them. The key starts the form
+// empty on each new visit, so an old email or error does not come back.
+export default function SignInForm(props: SignInFormProps) {
+  const { bfcacheId } = useRouter();
+  return <SignInFields key={bfcacheId} {...props} />;
+}
