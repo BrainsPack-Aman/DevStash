@@ -38,6 +38,11 @@ export async function findVerificationToken(token: string) {
   return prisma.verificationToken.findUnique({ where: { token } });
 }
 
+/** Deletes every token stored for the identifier. */
+export async function deleteVerificationTokensByIdentifier(identifier: string): Promise<void> {
+  await prisma.verificationToken.deleteMany({ where: { identifier } });
+}
+
 /** Deletes the token. Returns false when it was already gone. */
 export async function deleteVerificationToken(token: string): Promise<boolean> {
   const { count } = await prisma.verificationToken.deleteMany({ where: { token } });
