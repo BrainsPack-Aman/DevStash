@@ -23,6 +23,11 @@ export async function findUserByEmail(email: string) {
   return matches.find((user) => user.email.toLowerCase() === email) ?? null;
 }
 
+/** Sets the user's picture unless they already have one. */
+export async function setUserImageIfMissing(userId: string, image: string): Promise<void> {
+  await prisma.user.updateMany({ where: { id: userId, image: null }, data: { image } });
+}
+
 /** Marks the account verified, keeping the date of an earlier verification. */
 export async function markEmailVerified(email: string): Promise<void> {
   await prisma.user.updateMany({

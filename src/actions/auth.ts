@@ -2,14 +2,16 @@
 
 import { AuthError } from "next-auth";
 
-import { signIn, signOut } from "@/auth";
+import { signIn } from "@/auth";
+import { clearSessionCookies } from "@/lib/auth-cookies";
+import { signOutAndClearCookies } from "@/lib/sign-out";
 import {
   EMAIL_NOT_VERIFIED_CODE,
   EMAIL_NOT_VERIFIED_MESSAGE,
   INVALID_CREDENTIALS_MESSAGE,
   SIGN_IN_FAILED_MESSAGE,
 } from "@/lib/auth-errors";
-import { DASHBOARD_PATH, SIGN_IN_PATH } from "@/lib/auth-routes";
+import { DASHBOARD_PATH } from "@/lib/auth-routes";
 import { signInSchema } from "@/lib/auth-schemas";
 import { getFieldErrors } from "@/lib/form-errors";
 import { checkActionRateLimit, rateLimitedState, resetActionRateLimit } from "@/lib/rate-limit";
@@ -67,9 +69,13 @@ export async function signInWithCredentials(
 }
 
 export async function signInWithGitHub(formData: FormData) {
+  // Drop any earlier session first. Otherwise a failed GitHub sign-in leaves the
+  // browser signed in as the previous user, and a new GitHub account could be
+  // linked to that user.
+  await clearSessionCookies();
   await signIn("github", { redirectTo: getRedirectTo(formData) });
 }
 
 export async function signOutUser() {
-  await signOut({ redirectTo: SIGN_IN_PATH });
+  await signOutAndClearCookies();
 }

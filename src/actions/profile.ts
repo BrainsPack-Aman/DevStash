@@ -1,11 +1,11 @@
 "use server";
 
-import { auth, signOut } from "@/auth";
+import { auth } from "@/auth";
 import { changePassword as changeUserPassword, deleteAccount as deleteUserAccount } from "@/lib/account";
 import { requestDeletionCode, verifyDeletionCode } from "@/lib/account-deletion";
 import { changePasswordSchema, deleteAccountCodeSchema } from "@/lib/auth-schemas";
-import { SIGN_IN_PATH } from "@/lib/auth-routes";
 import { getFieldErrors } from "@/lib/form-errors";
+import { signOutAndClearCookies } from "@/lib/sign-out";
 import type { ChangePasswordState, DeleteAccountState } from "@/types/profile";
 
 const SIGNED_OUT_MESSAGE = "Your session has expired. Sign in again.";
@@ -92,7 +92,6 @@ export async function deleteAccount(code: string): Promise<DeleteAccountState> {
     return { success: false, error: FAILED_MESSAGE };
   }
 
-  // Clears the session cookie and redirects (by throwing, so it is not caught above).
-  await signOut({ redirectTo: SIGN_IN_PATH });
-  return { success: true };
+  // Clears every auth cookie and redirects (by throwing, so it is not caught above).
+  return signOutAndClearCookies();
 }
