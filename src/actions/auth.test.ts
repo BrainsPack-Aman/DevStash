@@ -2,7 +2,10 @@ import { AuthError } from "next-auth";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signInWithCredentials, signInWithGitHub, signOutUser } from "@/actions/auth";
+import { redirect } from "next/navigation";
+
 import { signIn, signOut } from "@/auth";
+import { clearAuthCookies, clearSessionCookies } from "@/lib/auth-cookies";
 import {
   EMAIL_NOT_VERIFIED_MESSAGE,
   INVALID_CREDENTIALS_MESSAGE,
@@ -17,6 +20,8 @@ vi.mock("next-auth", () => ({
   },
 }));
 vi.mock("@/auth", () => ({ signIn: vi.fn(), signOut: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("@/lib/auth-cookies", () => ({ clearAuthCookies: vi.fn(), clearSessionCookies: vi.fn() }));
 vi.mock("@/lib/rate-limit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
   checkActionRateLimit: vi.fn(),
@@ -161,12 +166,32 @@ describe("signInWithGitHub", () => {
 
     expect(signIn).toHaveBeenCalledWith("github", { redirectTo: "/dashboard" });
   });
+
+  it("drops an earlier session before starting", async () => {
+    const order: string[] = [];
+    vi.mocked(clearSessionCookies).mockImplementation(async () => void order.push("clear"));
+    vi.mocked(signIn).mockImplementation(async () => void order.push("sign-in"));
+
+    await signInWithGitHub(form({}));
+
+    expect(order).toEqual(["clear", "sign-in"]);
+  });
 });
 
 describe("signOutUser", () => {
-  it("signs out to the sign-in page", async () => {
-    await signOutUser();
+  it("signs out, clears every auth cookie and goes to the sign-in page", async () => {
+    const order: string[] = [];
+    vi.mocked(signOut).mockImplementation(async () => void order.push("sign-out"));
+    vi.mocked(clearAuthCookies).mockImplementation(async () => void order.push("clear"));
+    vi.mocked(redirect).mockImplementation(() => {
+      order.push("redirect");
+      throw new Error("NEXT_REDIRECT");
+    });
 
-    expect(signOut).toHaveBeenCalledWith({ redirectTo: "/sign-in" });
+    await expect(signOutUser()).rejects.toThrow("NEXT_REDIRECT");
+
+    expect(signOut).toHaveBeenCalledWith({ redirect: false });
+    expect(redirect).toHaveBeenCalledWith("/sign-in");
+    expect(order).toEqual(["sign-out", "clear", "redirect"]);
   });
 });

@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { changePassword, deleteAccount, sendDeleteAccountCode } from "@/actions/profile";
-import { auth, signOut } from "@/auth";
+import { auth } from "@/auth";
 import { changePassword as changeUserPassword, deleteAccount as deleteUserAccount } from "@/lib/account";
 import { requestDeletionCode, verifyDeletionCode } from "@/lib/account-deletion";
+import { signOutAndClearCookies } from "@/lib/sign-out";
 
-vi.mock("@/auth", () => ({ auth: vi.fn(), signOut: vi.fn() }));
+vi.mock("@/auth", () => ({ auth: vi.fn() }));
+vi.mock("@/lib/sign-out", () => ({ signOutAndClearCookies: vi.fn() }));
 vi.mock("@/lib/account", () => ({ changePassword: vi.fn(), deleteAccount: vi.fn() }));
 vi.mock("@/lib/account-deletion", () => ({ requestDeletionCode: vi.fn(), verifyDeletionCode: vi.fn() }));
 
@@ -132,7 +134,7 @@ describe("deleteAccount", () => {
     expect((await deleteAccount("123456")).error).toContain("not right");
     expect((await deleteAccount("123456")).error).toContain("expired");
     expect(deleteUserAccount).not.toHaveBeenCalled();
-    expect(signOut).not.toHaveBeenCalled();
+    expect(signOutAndClearCookies).not.toHaveBeenCalled();
   });
 
   it("deletes the signed-in user after a valid code, then signs out", async () => {
@@ -143,7 +145,7 @@ describe("deleteAccount", () => {
 
     expect(verifyDeletionCode).toHaveBeenCalledWith("u1", "123456");
     expect(deleteUserAccount).toHaveBeenCalledWith("u1");
-    expect(signOut).toHaveBeenCalledWith({ redirectTo: "/sign-in" });
+    expect(signOutAndClearCookies).toHaveBeenCalled();
   });
 
   it("does not sign out when deleting fails", async () => {
@@ -154,6 +156,6 @@ describe("deleteAccount", () => {
     const state = await deleteAccount("123456");
 
     expect(state.success).toBe(false);
-    expect(signOut).not.toHaveBeenCalled();
+    expect(signOutAndClearCookies).not.toHaveBeenCalled();
   });
 });

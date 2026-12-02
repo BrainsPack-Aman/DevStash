@@ -15,7 +15,12 @@ export const credentialFields = {
 // AUTH_GITHUB_SECRET from the environment. The Credentials provider rejects
 // everyone here; src/auth.ts replaces it with the real password check.
 export default {
-  providers: [GitHub, Credentials({ credentials: credentialFields, authorize: () => null })],
+  providers: [
+    // A GitHub sign-in whose email matches an existing account is linked to it;
+    // src/auth.ts refuses that for password accounts that never verified.
+    GitHub({ allowDangerousEmailAccountLinking: true }),
+    Credentials({ credentials: credentialFields, authorize: () => null }),
+  ],
   // Our own pages instead of the Auth.js ones. Errors show on the sign-in page.
   pages: { signIn: SIGN_IN_PATH, error: SIGN_IN_PATH },
 } satisfies NextAuthConfig;

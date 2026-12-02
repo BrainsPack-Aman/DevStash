@@ -5,7 +5,8 @@ import { cookies } from "next/headers";
 import { resendVerificationSchema } from "@/lib/auth-schemas";
 import { TOKEN_LIFETIME_HOURS } from "@/lib/verification-token";
 
-const COOKIE_NAME = "devstash-pending-email";
+export const PENDING_EMAIL_COOKIE = "devstash-pending-email";
+const COOKIE_NAME = PENDING_EMAIL_COOKIE;
 
 function sign(email: string): string {
   const secret = process.env.AUTH_SECRET;
