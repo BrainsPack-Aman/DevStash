@@ -7,7 +7,7 @@ export interface RegisteredUser {
 /** Body of every POST /api/auth/register response. */
 export type RegisterResponse =
   | { success: true; data: RegisteredUser & { verificationEmailSent: boolean } }
-  | { success: false; error: string };
+  | { success: false; error: string; rateLimited?: boolean };
 
 export interface RegisterInput {
   name: string;
@@ -31,6 +31,8 @@ export interface SignInState {
   success: boolean;
   error?: string;
   fieldErrors?: FieldErrors;
+  // Set when too many attempts were made; the error is then shown as a toast.
+  rateLimited?: boolean;
   // Set when the password was right but this email is not verified yet.
   unverifiedEmail?: string;
 }
@@ -38,6 +40,9 @@ export interface SignInState {
 /** Result of asking for a new verification email. */
 export interface ResendState {
   success: boolean;
+  // Set, with the message, when too many attempts were made (shown as a toast).
+  error?: string;
+  rateLimited?: boolean;
   fieldErrors?: FieldErrors;
 }
 
@@ -45,6 +50,8 @@ export interface ResendState {
 export interface ResetPasswordState {
   success: boolean;
   error?: string;
+  // Set when too many attempts were made; the error is then shown as a toast.
+  rateLimited?: boolean;
   // About the chosen password as a whole, shown under the last field.
   passwordNote?: string;
   fieldErrors?: FieldErrors;

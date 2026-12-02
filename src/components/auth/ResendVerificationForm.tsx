@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { resendVerificationEmail } from "@/actions/email-verification";
 import { AUTH_BUTTON_CLASS } from "@/components/auth/form-classes";
 import FormField from "@/components/auth/FormField";
+import { useRateLimitToast } from "@/components/auth/useRateLimitToast";
 import { Button } from "@/components/ui/button";
 
 interface ResendVerificationFormProps {
@@ -17,6 +18,7 @@ function ResendFields({ email }: ResendVerificationFormProps) {
   const [state, formAction, pending] = useActionState(resendVerificationEmail, null);
   const [typed, setTyped] = useState("");
   const [asking, setAsking] = useState(false);
+  useRateLimitToast(state);
 
   if (!email && !asking) {
     return (

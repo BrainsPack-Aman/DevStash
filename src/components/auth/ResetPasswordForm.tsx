@@ -7,14 +7,16 @@ import { resetPassword } from "@/actions/password-reset";
 import { AUTH_BUTTON_CLASS, FORM_CLASS } from "@/components/auth/form-classes";
 import FormAlert from "@/components/auth/FormAlert";
 import FormField from "@/components/auth/FormField";
+import { useRateLimitToast } from "@/components/auth/useRateLimitToast";
 import { Button } from "@/components/ui/button";
 
 function ResetPasswordFields({ token }: { token: string }) {
   const [state, formAction, pending] = useActionState(resetPassword, null);
+  useRateLimitToast(state);
 
   return (
     <form action={formAction} noValidate className={FORM_CLASS}>
-      {state?.error && <FormAlert>{state.error}</FormAlert>}
+      {state?.error && !state.rateLimited && <FormAlert>{state.error}</FormAlert>}
       <input type="hidden" name="token" value={token} />
       <FormField
         label="New password"

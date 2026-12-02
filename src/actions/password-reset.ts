@@ -7,6 +7,7 @@ import { forgotPasswordSchema, resetPasswordSchema } from "@/lib/auth-schemas";
 import { SIGN_IN_PATH } from "@/lib/auth-routes";
 import { getFieldErrors } from "@/lib/form-errors";
 import { completePasswordReset, requestPasswordReset } from "@/lib/password-reset";
+import { checkActionRateLimit, rateLimitedState } from "@/lib/rate-limit";
 import type { ResendState, ResetPasswordState } from "@/types/auth";
 
 export async function sendPasswordResetLink(
@@ -16,6 +17,11 @@ export async function sendPasswordResetLink(
   const parsed = forgotPasswordSchema.safeParse({ email: formData.get("email") });
   if (!parsed.success) {
     return { success: false, fieldErrors: getFieldErrors(parsed.error) };
+  }
+
+  const limit = await checkActionRateLimit("forgotPassword");
+  if (!limit.success) {
+    return rateLimitedState(limit.reset);
   }
 
   // Sent after the response, so its timing does not show whether the account
@@ -37,6 +43,11 @@ export async function resetPassword(
     const fieldErrors = getFieldErrors(parsed.error);
     const { token, ...rest } = fieldErrors;
     return { success: false, error: token, fieldErrors: rest };
+  }
+
+  const limit = await checkActionRateLimit("resetPassword");
+  if (!limit.success) {
+    return rateLimitedState(limit.reset);
   }
 
   let result;

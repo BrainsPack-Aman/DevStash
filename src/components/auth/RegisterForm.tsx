@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 import { AUTH_BUTTON_CLASS, FORM_CLASS } from "@/components/auth/form-classes";
 import FormAlert from "@/components/auth/FormAlert";
 import FormField from "@/components/auth/FormField";
+import { RATE_LIMIT_TOAST_ID } from "@/components/auth/useRateLimitToast";
 import { Button } from "@/components/ui/button";
 import { VERIFY_EMAIL_PATH } from "@/lib/auth-routes";
 import { registerSchema } from "@/lib/auth-schemas";
@@ -57,7 +59,11 @@ function useRegisterForm() {
     const result = await registerAccount(values);
     setPending(false);
     if (!result.success) {
-      setError(result.error);
+      if (result.rateLimited) {
+        toast.error(result.error, { id: RATE_LIMIT_TOAST_ID });
+      } else {
+        setError(result.error);
+      }
       return;
     }
     // The page is kept in memory after navigating away, so clear the passwords.

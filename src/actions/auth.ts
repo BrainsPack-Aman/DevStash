@@ -12,6 +12,7 @@ import {
 import { DASHBOARD_PATH, SIGN_IN_PATH } from "@/lib/auth-routes";
 import { signInSchema } from "@/lib/auth-schemas";
 import { getFieldErrors } from "@/lib/form-errors";
+import { checkActionRateLimit, rateLimitedState } from "@/lib/rate-limit";
 import type { SignInState } from "@/types/auth";
 
 // Where to go after signing in. The redirect callback in auth.ts rejects URLs on
@@ -31,6 +32,11 @@ export async function signInWithCredentials(
   });
   if (!parsed.success) {
     return { success: false, fieldErrors: getFieldErrors(parsed.error) };
+  }
+
+  const limit = await checkActionRateLimit("login", parsed.data.email);
+  if (!limit.success) {
+    return rateLimitedState(limit.reset);
   }
 
   try {
