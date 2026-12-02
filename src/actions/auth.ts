@@ -12,7 +12,7 @@ import {
 import { DASHBOARD_PATH, SIGN_IN_PATH } from "@/lib/auth-routes";
 import { signInSchema } from "@/lib/auth-schemas";
 import { getFieldErrors } from "@/lib/form-errors";
-import { checkActionRateLimit, rateLimitedState } from "@/lib/rate-limit";
+import { checkActionRateLimit, rateLimitedState, resetActionRateLimit } from "@/lib/rate-limit";
 import type { SignInState } from "@/types/auth";
 
 // Where to go after signing in. The redirect callback in auth.ts rejects URLs on
@@ -39,18 +39,27 @@ export async function signInWithCredentials(
     return rateLimitedState(limit.reset);
   }
 
+  // Only failed attempts should add up, so a correct password clears the count.
+  // Each attempt is counted before it is checked, which keeps the limit atomic.
+  const clearCount = () => resetActionRateLimit("login", parsed.data.email);
+
   try {
     await signIn("credentials", { ...parsed.data, redirectTo: getRedirectTo(formData) });
+    await clearCount();
     return { success: true };
   } catch (error) {
     // A successful sign-in redirects by throwing, which has to pass through.
     if (!(error instanceof AuthError)) {
+      await clearCount();
       throw error;
     }
     if (error.type === "CredentialsSignin") {
-      return "code" in error && error.code === EMAIL_NOT_VERIFIED_CODE
-        ? { success: false, error: EMAIL_NOT_VERIFIED_MESSAGE, unverifiedEmail: parsed.data.email }
-        : { success: false, error: INVALID_CREDENTIALS_MESSAGE };
+      if ("code" in error && error.code === EMAIL_NOT_VERIFIED_CODE) {
+        // The password was right, so this was not a failed guess.
+        await clearCount();
+        return { success: false, error: EMAIL_NOT_VERIFIED_MESSAGE, unverifiedEmail: parsed.data.email };
+      }
+      return { success: false, error: INVALID_CREDENTIALS_MESSAGE };
     }
     console.error("Sign-in failed:", error);
     return { success: false, error: SIGN_IN_FAILED_MESSAGE };

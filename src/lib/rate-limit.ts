@@ -60,6 +60,11 @@ export function getClientIp(requestHeaders: Headers): string {
   return forwarded || requestHeaders.get("x-real-ip")?.trim() || "unknown";
 }
 
+/** The address, plus the lowercase identifier (such as an email) when given. */
+function rateLimitKey(ip: string, identifier?: string): string {
+  return identifier ? `${ip}:${identifier.trim().toLowerCase()}` : ip;
+}
+
 /**
  * Counts one attempt for the key (the address, plus the lowercase identifier,
  * such as an email, when given). Fails open: when Upstash is not configured or
@@ -75,9 +80,8 @@ export async function checkRateLimit(
     return ALLOWED;
   }
 
-  const key = identifier ? `${ip}:${identifier.trim().toLowerCase()}` : ip;
   try {
-    const { success, remaining, reset } = await limiter.limit(key);
+    const { success, remaining, reset } = await limiter.limit(rateLimitKey(ip, identifier));
     return { success, remaining, reset };
   } catch (error) {
     console.error("Rate limit check failed, allowing the request:", error);
@@ -95,6 +99,27 @@ export async function checkActionRateLimit(
     return ALLOWED;
   }
   return checkRateLimit(name, getClientIp(await headers()), identifier);
+}
+
+/**
+ * Clears the counter for the key, for server actions. Used when an attempt turns
+ * out not to be a failure (a correct sign-in), so only failed attempts add up.
+ * Never throws: a failed reset only leaves the counter as it was.
+ */
+export async function resetActionRateLimit(
+  name: RateLimitName,
+  identifier?: string,
+): Promise<void> {
+  const limiter = getLimiter(name);
+  if (!limiter) {
+    return;
+  }
+
+  try {
+    await limiter.resetUsedTokens(rateLimitKey(getClientIp(await headers()), identifier));
+  } catch (error) {
+    console.error("Resetting the rate limit failed:", error);
+  }
 }
 
 /** Whole seconds until the window frees up, at least 1. */
