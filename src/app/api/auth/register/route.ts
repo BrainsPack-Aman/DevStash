@@ -6,6 +6,7 @@ import { createPasswordUser, findUserByEmail } from "@/lib/db/users";
 import { sendVerificationEmail } from "@/lib/email-verification";
 import { BCRYPT_ROUNDS } from "@/lib/password";
 import { setPendingEmail } from "@/lib/pending-verification";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 import type { RegisteredUser, RegisterResponse } from "@/types/auth";
 
 function respond(body: RegisterResponse, status: number) {
@@ -67,6 +68,11 @@ async function startVerification(user: RegisteredUser) {
 }
 
 export async function POST(request: Request) {
+  const limit = await checkRateLimit("register", getClientIp(request.headers));
+  if (!limit.success) {
+    return rateLimitResponse(limit.reset);
+  }
+
   const body: unknown = await request.json().catch(() => null);
   const parsed = registerSchema.safeParse(body);
   if (!parsed.success) {

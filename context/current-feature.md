@@ -1,20 +1,36 @@
-# Current Feature
+# Current Feature: Rate Limiting for Auth
 
-<!-- feature name and short description -->
+Rate limit the authentication endpoints to prevent brute force attacks, credential stuffing and abuse of the email-sending endpoints. Spec: `context/features/rate-limiting-spec.md`.
 
 ## Status
 
-<!-- Not started | In Progress | Completed -->
-
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Goals and Requirements -->
+- Add rate limiting to the auth-related routes and actions, using Upstash Redis with `@upstash/ratelimit` (sliding window).
+- Create a reusable utility, `src/lib/rate-limit.ts`, that returns `{ success, remaining, reset }`.
+- Limits (key by IP, or IP + email where noted):
+  - Login (`/api/auth/callback/credentials`): 5 attempts per 15 min, IP + email.
+  - Register (`/api/auth/register`): 3 attempts per 1 hour, IP.
+  - Forgot password: 3 attempts per 1 hour, IP.
+  - Reset password: 5 attempts per 15 min, IP.
+  - Resend verification: 3 attempts per 15 min, IP + email.
+- Take the IP from `x-forwarded-for` (Vercel), falling back to the request.
+- Return 429 with `{ error: "Too many attempts. Please try again in X minutes." }` and a `Retry-After` header.
+- Show a friendly error on the frontend (toast notification).
+- Fail open (allow the request) when Upstash is unavailable.
+- New environment variables: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`.
 
 ## Notes
 
-<!-- Any extra notes -->
+- Upstash free tier allows 10k requests per day, enough for auth limiting.
+- The spec lists `/api/auth/forgot-password`, `/api/auth/reset-password` and `/api/auth/resend-verification`, but in this project those are server actions (`src/actions/password-reset.ts`, `src/actions/email-verification.ts`), not API routes. The limiter has to be called from the actions.
+- Login goes through NextAuth's credentials provider (`verifyCredentials` in `src/lib/credentials.ts`, called from the sign-in action in `src/actions/auth.ts`). The spec warns this may need a custom sign-in handler; limiting inside the sign-in action is the likely route.
+- Also unprotected today, though not in the spec's table: change password (`src/lib/account.ts`) and the account deletion code check. Worth considering.
+- This addresses the High finding of the auth audit (`docs/audit-results/AUTH_SECURITY_REVIEW.md`).
+- The spec mentions a toast; check whether the project has a toast component before adding one.
+- A rate limit middleware could replace per-endpoint calls later.
 
 ## History
 

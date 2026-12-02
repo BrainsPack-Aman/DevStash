@@ -9,6 +9,7 @@ import { AUTH_BUTTON_CLASS, FORM_CLASS } from "@/components/auth/form-classes";
 import FormAlert from "@/components/auth/FormAlert";
 import FormField from "@/components/auth/FormField";
 import ResendVerificationForm from "@/components/auth/ResendVerificationForm";
+import { useRateLimitToast } from "@/components/auth/useRateLimitToast";
 import { Button } from "@/components/ui/button";
 import { FORGOT_PASSWORD_PATH } from "@/lib/auth-routes";
 
@@ -22,7 +23,8 @@ function SignInFields({ callbackUrl, initialError }: SignInFormProps) {
   const [state, formAction, pending] = useActionState(signInWithCredentials, null);
   // Controlled, so a failed attempt keeps the email. The password clears.
   const [email, setEmail] = useState("");
-  const error = state ? state.error : initialError;
+  const error = state ? (state.rateLimited ? undefined : state.error) : initialError;
+  useRateLimitToast(state);
 
   return (
     <div className="space-y-(--auth-gap)">

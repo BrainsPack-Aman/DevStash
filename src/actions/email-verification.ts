@@ -6,6 +6,7 @@ import { resendVerificationSchema } from "@/lib/auth-schemas";
 import { isEmailVerified, requestVerificationEmail } from "@/lib/email-verification";
 import { getFieldErrors } from "@/lib/form-errors";
 import { getPendingEmail } from "@/lib/pending-verification";
+import { checkActionRateLimit, rateLimitedState } from "@/lib/rate-limit";
 import type { ResendState } from "@/types/auth";
 
 /** Whether the address that registered in this browser is verified yet. */
@@ -26,6 +27,11 @@ export async function resendVerificationEmail(
   const parsed = resendVerificationSchema.safeParse({ email: formData.get("email") });
   if (!parsed.success) {
     return { success: false, fieldErrors: getFieldErrors(parsed.error) };
+  }
+
+  const limit = await checkActionRateLimit("resendVerification", parsed.data.email);
+  if (!limit.success) {
+    return rateLimitedState(limit.reset);
   }
 
   // Sent after the response, so its timing does not show whether the account

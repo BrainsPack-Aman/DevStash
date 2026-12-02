@@ -6,11 +6,13 @@ import { useRouter } from "next/navigation";
 import { sendPasswordResetLink } from "@/actions/password-reset";
 import { AUTH_BUTTON_CLASS, FORM_CLASS } from "@/components/auth/form-classes";
 import FormField from "@/components/auth/FormField";
+import { useRateLimitToast } from "@/components/auth/useRateLimitToast";
 import { Button } from "@/components/ui/button";
 
 function ForgotPasswordFields() {
   const [state, formAction, pending] = useActionState(sendPasswordResetLink, null);
   const [email, setEmail] = useState("");
+  useRateLimitToast(state);
 
   if (state?.success) {
     return (

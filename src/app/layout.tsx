@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { FONT_VARIABLES } from "./fonts";
 import "./globals.css";
 import ThemeIcon from "@/components/ThemeIcon";
+import { Toaster } from "@/components/ui/sonner";
 import { DEFAULT_THEME_ID, THEME_INIT_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <ThemeIcon />
         {children}
+        <Toaster />
       </body>
     </html>
   );
