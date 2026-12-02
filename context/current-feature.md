@@ -1,20 +1,33 @@
-# Current Feature
+# Current Feature: Forgot Password
 
-<!-- feature name and short description -->
+Add a "Forgot password?" link on the sign-in page and a full password reset flow by email, storing reset tokens in the existing `VerificationToken` model.
 
 ## Status
 
-<!-- Not started | In Progress | Completed -->
-
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Goals and Requirements -->
+- "Forgot password?" link on the `/sign-in` form that leads to a new `/forgot-password` page
+- `/forgot-password` page: email field; submitting always shows the same neutral answer ("If an account exists, we sent a reset link"), whether or not the address exists
+- Every account with an email gets the link. GitHub-only accounts (no stored password) get a "set a password" variant of the email; completing it adds a password and marks the email verified, so they can then use GitHub or email/password. The on-screen answer is identical for every address
+- Reset token is random, stored only as a SHA-256 hash in the `VerificationToken` table, expires after 1 hour, and works once; a new request replaces older reset tokens for that email, with a short cooldown
+- Reset tokens must not collide with email verification tokens (use a distinct identifier, e.g. a `password-reset:` prefix on the identifier)
+- Reset email sent through Resend (`src/lib/email.ts`), link built from `APP_URL`
+- `/reset-password?token=...` page: new password and confirm password, validated with the same Zod rules as registration (8 characters to 72 bytes)
+- Valid token updates the user's password (bcrypt, 12 rounds), deletes the token, and redirects to `/sign-in` with a success message
+- Invalid, expired or already-used tokens show a clear error with a link to request a new one
+- A successful reset also marks the email as verified (the owner proved control of the address)
+- No schema change or migration needed
+- Unit tests for the token logic, server actions and route/helpers
 
 ## Notes
 
-<!-- Any extra notes -->
+- Reuse the patterns from the email verification feature: `src/lib/verification-token.ts`, `src/lib/db/verification-tokens.ts`, `src/lib/email-verification.ts`, `src/lib/email.ts`, and the auth page layout under `src/app/(auth)/`.
+- Server actions go in `src/actions/` and follow the existing `{ success, data | error }` style; do not reveal whether an email exists.
+- Resolves the open follow-up from email verification: someone registering with another person's address can currently hold the account with their own password; a reset lets the real owner take it back.
+- Read the relevant guide in `node_modules/next/dist/docs/` before writing Next.js code (Next.js 16).
+- Run `/feature start` to create the branch and begin implementation.
 
 ## History
 

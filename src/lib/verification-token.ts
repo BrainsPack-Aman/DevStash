@@ -11,17 +11,17 @@ export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-/** A new random token for the email link, its stored hash and its expiry. */
-export function createToken(now = new Date()) {
+/** A new random token for the email link, its stored hash and its expiry (24 hours unless told otherwise). */
+export function createToken(now = new Date(), lifetimeMs = TOKEN_LIFETIME_MS) {
   const token = randomBytes(32).toString("base64url");
   return {
     token,
     tokenHash: hashToken(token),
-    expires: new Date(now.getTime() + TOKEN_LIFETIME_MS),
+    expires: new Date(now.getTime() + lifetimeMs),
   };
 }
 
 /** A token expiring after this was made within the resend cooldown. */
-export function cooldownThreshold(now = new Date()): Date {
-  return new Date(now.getTime() + TOKEN_LIFETIME_MS - RESEND_COOLDOWN_SECONDS * 1000);
+export function cooldownThreshold(now = new Date(), lifetimeMs = TOKEN_LIFETIME_MS): Date {
+  return new Date(now.getTime() + lifetimeMs - RESEND_COOLDOWN_SECONDS * 1000);
 }

@@ -17,6 +17,25 @@ export const signInSchema = z.object({
 
 export const resendVerificationSchema = z.object({ email });
 
+export const forgotPasswordSchema = z.object({ email });
+
+const newPassword = z
+  .string({ error: "Password is required." })
+  .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
+  // bcrypt ignores everything after 72 bytes.
+  .refine((value) => !truncates(value), "Password must be 72 bytes or fewer.");
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string({ error: "This reset link is not valid." }).min(1, "This reset link is not valid."),
+    password: newPassword,
+    confirmPassword: z.string({ error: "Confirm your password." }),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    error: "Passwords do not match.",
+    path: ["confirmPassword"],
+  });
+
 export const registerSchema = z
   .object(
     {
@@ -26,11 +45,7 @@ export const registerSchema = z
         .min(1, "Name is required.")
         .max(100, "Name must be 100 characters or fewer."),
       email,
-      password: z
-        .string({ error: "Password is required." })
-        .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
-        // bcrypt ignores everything after 72 bytes.
-        .refine((value) => !truncates(value), "Password must be 72 bytes or fewer."),
+      password: newPassword,
       confirmPassword: z.string({ error: "Confirm your password." }),
     },
     { error: "Send a JSON object with name, email, password and confirmPassword." },

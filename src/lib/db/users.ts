@@ -31,6 +31,20 @@ export async function markEmailVerified(email: string): Promise<void> {
   });
 }
 
+/**
+ * Sets the account's password. Whoever received the reset link controls the
+ * address, so it also counts as verified (an earlier verification date is kept).
+ */
+export async function setUserPassword(userId: string, hashedPassword: string): Promise<void> {
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { hashedPassword } }),
+    prisma.user.updateMany({
+      where: { id: userId, emailVerified: null },
+      data: { emailVerified: new Date() },
+    }),
+  ]);
+}
+
 /** Creates an email/password user, or returns null when the email is taken. */
 export async function createPasswordUser(data: {
   name: string;
