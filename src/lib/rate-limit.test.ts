@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ limit: vi.fn(), slidingWindow: vi.fn(() => "window") }));
+const mocks = vi.hoisted(() => ({
+  limit: vi.fn(),
+  resetUsedTokens: vi.fn(),
+  slidingWindow: vi.fn(() => "window"),
+}));
 
 vi.mock("@upstash/redis", () => ({ Redis: class Redis {} }));
 vi.mock("@upstash/ratelimit", () => ({
   Ratelimit: class Ratelimit {
     static slidingWindow = mocks.slidingWindow;
     limit = mocks.limit;
+    resetUsedTokens = mocks.resetUsedTokens;
   },
 }));
 vi.mock("next/headers", () => ({
@@ -107,6 +112,34 @@ describe("checkActionRateLimit", () => {
     await checkActionRateLimit("resendVerification", "a@b.com");
 
     expect(mocks.limit).toHaveBeenCalledWith("1.2.3.4:a@b.com");
+  });
+});
+
+describe("resetActionRateLimit", () => {
+  it("clears the counter for the address and email", async () => {
+    configure();
+    const { resetActionRateLimit } = await load();
+
+    await resetActionRateLimit("login", " A@B.com ");
+
+    expect(mocks.resetUsedTokens).toHaveBeenCalledWith("1.2.3.4:a@b.com");
+  });
+
+  it("does nothing when Upstash is not configured", async () => {
+    const { resetActionRateLimit } = await load();
+
+    await resetActionRateLimit("login", "a@b.com");
+
+    expect(mocks.resetUsedTokens).not.toHaveBeenCalled();
+  });
+
+  it("never throws when the reset fails", async () => {
+    configure();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.resetUsedTokens.mockRejectedValue(new Error("network"));
+    const { resetActionRateLimit } = await load();
+
+    await expect(resetActionRateLimit("login", "a@b.com")).resolves.toBeUndefined();
   });
 });
 
