@@ -1,6 +1,8 @@
-# Current Feature
+# Current Feature: Branded email template
 
 <!-- feature name and short description -->
+
+A shared, branded layout for every transactional email (verification, password reset, account-deletion code), replacing the hand-written plain HTML in each builder.
 
 ## Status
 
@@ -12,9 +14,22 @@ Not Started
 
 <!-- Goals and Requirements -->
 
+- One shared renderer, `src/lib/email-template.ts` (`renderEmail`), that builds the HTML and the plain-text version from the same content
+- Table-based layout with inline styles that mail clients render reliably: text wordmark, white card, heading, intro, footer, and a hidden preheader for the inbox preview
+- A rounded button with a "paste this link" fallback for link emails, and a boxed monospace code for the deletion email
+- The verification, password-reset and account-deletion builders use it, with subjects, copy, exports and signatures unchanged
+- Every interpolated value is HTML-escaped in one place (`escapeHtml`), and builders still take no user-typed text
+- Unit tests for the template; the existing builder tests keep passing
+- Verified by rendering the emails in a browser
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Neutral black-on-light look, matching the old button. Swap the accent color constant in `email-template.ts` to match the Lime theme if wanted.
+- Already implemented and checked (234 tests, lint and typecheck pass) before loading this spec. The verification and deletion-code emails were rendered at desktop width; the password-reset email, mobile width, dark mode and a real send were not checked.
+- The domain is already set up with Resend, so real sends can be tested.
+- Stray `.playwright-mcp` folder in the repo root (browser preview leftover) can be deleted.
 
 ## History
 

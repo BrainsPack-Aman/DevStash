@@ -1,4 +1,5 @@
 import type { Email } from "@/lib/email";
+import { renderEmail } from "@/lib/email-template";
 
 export const DELETION_CODE_LIFETIME_MINUTES = 10;
 
@@ -13,11 +14,12 @@ export function buildAccountDeletionEmail(to: string, code: string): Email {
   return {
     to,
     subject: "Your DevStash account deletion code",
-    text: `${intro}\n\n${code}\n\n${EXPIRY} ${IGNORE}`,
-    html: `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#111">
-  <p>${intro}</p>
-  <p style="font-size:32px;font-weight:bold;letter-spacing:8px;margin:16px 0">${code}</p>
-  <p style="font-size:14px;color:#555">${EXPIRY} ${IGNORE}</p>
-</div>`,
+    ...renderEmail({
+      preheader: intro,
+      heading: "Confirm account deletion",
+      intro,
+      code,
+      notes: [EXPIRY, IGNORE],
+    }),
   };
 }
