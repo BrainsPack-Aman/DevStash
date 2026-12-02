@@ -6,7 +6,7 @@ export interface RegisteredUser {
 
 /** Body of every POST /api/auth/register response. */
 export type RegisterResponse =
-  | { success: true; data: RegisteredUser }
+  | { success: true; data: RegisteredUser & { verificationEmailSent: boolean } }
   | { success: false; error: string };
 
 export interface RegisterInput {
@@ -30,5 +30,13 @@ export type FieldErrors = Partial<Record<string, string>>;
 export interface SignInState {
   success: boolean;
   error?: string;
+  fieldErrors?: FieldErrors;
+  // Set when the password was right but this email is not verified yet.
+  unverifiedEmail?: string;
+}
+
+/** Result of asking for a new verification email. */
+export interface ResendState {
+  success: boolean;
   fieldErrors?: FieldErrors;
 }

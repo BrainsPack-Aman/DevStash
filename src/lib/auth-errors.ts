@@ -1,5 +1,8 @@
 export const INVALID_CREDENTIALS_MESSAGE = "Invalid email or password.";
 export const SIGN_IN_FAILED_MESSAGE = "Could not sign in. Please try again.";
+export const EMAIL_NOT_VERIFIED_MESSAGE = "Verify your email before signing in.";
+// The `code` on the Auth.js error for a correct password on an unverified account.
+export const EMAIL_NOT_VERIFIED_CODE = "email_not_verified";
 
 const MESSAGES: Record<string, string> = {
   CredentialsSignin: INVALID_CREDENTIALS_MESSAGE,

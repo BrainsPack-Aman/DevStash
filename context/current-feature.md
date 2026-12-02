@@ -1,20 +1,48 @@
-# Current Feature
+# Current Feature: Email Verification on Register
 
 <!-- feature name and short description -->
+
+Email/password users confirm their address by clicking a link sent through Resend before they can sign in.
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-Not Started
+In Progress
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
+- Registering through `/register` sends a verification email through Resend, containing a link to the app
+- Clicking the link marks the account verified (`User.emailVerified`) and shows a success message with a way to sign in
+- Email/password sign-in is refused until the email is verified, with a clear message (shown only when the password is correct)
+- After registering, the user is told to check their inbox
+- Links expire (24 hours) and work only once; invalid, expired or already used links show a clear message
+- Users can ask for a new verification email, with a short cooldown between sends
+- If sending fails, the account is still created and the user can request the email again
+- Resending uses the address that registered; an email box appears only after clicking resend in a browser that does not know it
+- The tab the emailed link opens goes straight to sign-in; the tab that registered notices by itself and says to continue there and close it
+- Registering again before verifying, with the same password, sends a new link
+- GitHub sign-in keeps working without email verification
+- Accounts that exist before this feature, including the demo user, can still sign in
+- The token, email sending, verification and sign-in check are unit tested
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- `RESEND_API_KEY` is set in `.env`; add it to `.env.example` with a placeholder. The `resend` package is not installed yet
+- `User.emailVerified` and the `VerificationToken` model already exist in `prisma/schema.prisma`, so no schema change is expected
+- Store only a hash of each token, and replace older tokens when sending a new one
+- Build the link from a configured app URL (new env variable), not from the request's Host header
+- Sender address comes from an env variable, defaulting to `onboarding@resend.dev`. Until a domain is verified in Resend, that sender delivers only to the Resend account owner's own email address
+- Existing password accounts are marked verified by a data-only migration (`verify_existing_password_users`), applied to the development database. `prisma/seed.ts` already creates the demo user verified, so it needed no change
+- The email says it can be ignored if the recipient did not register
+- The resend request gives the same answer whether or not the account exists
+- Code to change: `src/app/api/auth/register/route.ts`, `src/lib/credentials.ts`, `src/lib/db/users.ts`, `src/actions/auth.ts` and the forms in `src/components/auth/`
+- Out of scope: password reset and general rate limiting
+- Read the relevant Next.js 16 guide in `node_modules/next/dist/docs/` before writing code
 
 ## History
 
