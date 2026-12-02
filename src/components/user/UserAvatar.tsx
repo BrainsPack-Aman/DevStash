@@ -7,11 +7,13 @@ import type { SessionUser } from "@/types/auth";
 interface UserAvatarProps {
   user: SessionUser;
   className?: string;
+  // The picture's rendered width, so the browser loads a sharp enough file.
+  sizes?: string;
 }
 
 // The user's picture when there is one, otherwise their initials. It is
 // decorative: the link or button around it carries the label.
-export default function UserAvatar({ user, className }: UserAvatarProps) {
+export default function UserAvatar({ user, className, sizes = "36px" }: UserAvatarProps) {
   return (
     <span
       aria-hidden
@@ -21,7 +23,7 @@ export default function UserAvatar({ user, className }: UserAvatarProps) {
       )}
     >
       {user.image ? (
-        <Image src={user.image} alt="" fill sizes="36px" className="object-cover" />
+        <Image src={user.image} alt="" fill sizes={sizes} className="object-cover" />
       ) : (
         getInitials(user.name, user.email)
       )}

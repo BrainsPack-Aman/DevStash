@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { formatShortDate } from "@/lib/format";
+import { formatLongDate, formatShortDate } from "@/lib/format";
+
+describe("formatLongDate", () => {
+  it("formats an ISO date with month, day and year in UTC", () => {
+    expect(formatLongDate("2026-11-27T10:30:00.000Z")).toBe("November 27, 2026");
+    expect(formatLongDate("2026-01-01T00:30:00+02:00")).toBe("December 31, 2025");
+  });
+});
 
 describe("formatShortDate", () => {
   it("formats an ISO date as a short month and day", () => {

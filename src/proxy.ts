@@ -16,6 +16,6 @@ export const proxy = auth((request) => {
 });
 
 export const config = {
-  // Covers /dashboard and everything under it.
-  matcher: ["/dashboard/:path*"],
+  // Covers /dashboard and /profile and everything under them.
+  matcher: ["/dashboard/:path*", "/profile/:path*"],
 };

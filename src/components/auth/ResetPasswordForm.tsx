@@ -21,6 +21,7 @@ function ResetPasswordFields({ token }: { token: string }) {
         name="password"
         type="password"
         autoComplete="new-password"
+        revealable
         autoFocus
         error={state?.fieldErrors?.password}
       />

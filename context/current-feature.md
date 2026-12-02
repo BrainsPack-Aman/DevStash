@@ -1,20 +1,29 @@
-# Current Feature
+# Current Feature: Profile Page
 
-<!-- feature name and short description -->
+Create the profile page with user info, stats, change password and delete account.
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Goals and Requirements -->
+- Create the profile page at the `/profile` route
+- Display user info: email, name, avatar (GitHub or initials), account creation date
+- Show usage stats: total items, total collections, breakdown by item type
+- Add account actions: change password (email users only) and delete account with confirmation
+- Follow existing codebase patterns for data fetching and components
 
 ## Notes
 
-<!-- Any extra notes -->
+- Avatar logic: use the GitHub avatar from OAuth if available, otherwise generate initials from name/email
+- The change password button only appears for users who signed up with email/password (not GitHub OAuth)
+- Delete account needs a confirmation dialog to prevent accidental deletion
+- Item type breakdown shows counts for each type (snippets, prompts, notes, commands, links, files, images)
+- The route must be protected (require authentication)
+- Source spec: `context/features/profile-spec.md`
 
 ## History
 

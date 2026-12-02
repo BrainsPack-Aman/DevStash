@@ -45,6 +45,20 @@ export async function setUserPassword(userId: string, hashedPassword: string): P
   ]);
 }
 
+/** The stored password hash, or null for an unknown user or one without a password. */
+export async function findUserPasswordHash(userId: string): Promise<string | null> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { hashedPassword: true },
+  });
+  return user?.hashedPassword ?? null;
+}
+
+/** Deletes the user. Related rows are removed by the schema's cascade rules. */
+export async function deleteUserById(userId: string): Promise<void> {
+  await prisma.user.deleteMany({ where: { id: userId } });
+}
+
 /** Creates an email/password user, or returns null when the email is taken. */
 export async function createPasswordUser(data: {
   name: string;

@@ -36,6 +36,23 @@ export const resetPasswordSchema = z
     path: ["confirmPassword"],
   });
 
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z
+      .string({ error: "Current password is required." })
+      .min(1, "Current password is required."),
+    password: newPassword,
+    confirmPassword: z.string({ error: "Confirm your password." }),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    error: "Passwords do not match.",
+    path: ["confirmPassword"],
+  });
+
+export const deleteAccountCodeSchema = z.object({
+  code: z.string({ error: "Enter the 6-digit code." }).regex(/^\d{6}$/, "Enter the 6-digit code."),
+});
+
 export const registerSchema = z
   .object(
     {
