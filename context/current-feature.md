@@ -1,48 +1,20 @@
-# Current Feature: Email Verification on Register
+# Current Feature
 
 <!-- feature name and short description -->
-
-Email/password users confirm their address by clicking a link sent through Resend before they can sign in.
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-In Progress
+Not Started
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
-- Registering through `/register` sends a verification email through Resend, containing a link to the app
-- Clicking the link marks the account verified (`User.emailVerified`) and shows a success message with a way to sign in
-- Email/password sign-in is refused until the email is verified, with a clear message (shown only when the password is correct)
-- After registering, the user is told to check their inbox
-- Links expire (24 hours) and work only once; invalid, expired or already used links show a clear message
-- Users can ask for a new verification email, with a short cooldown between sends
-- If sending fails, the account is still created and the user can request the email again
-- Resending uses the address that registered; an email box appears only after clicking resend in a browser that does not know it
-- The tab the emailed link opens goes straight to sign-in; the tab that registered notices by itself and says to continue there and close it
-- Registering again before verifying, with the same password, sends a new link
-- GitHub sign-in keeps working without email verification
-- Accounts that exist before this feature, including the demo user, can still sign in
-- The token, email sending, verification and sign-in check are unit tested
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- `RESEND_API_KEY` is set in `.env`; add it to `.env.example` with a placeholder. The `resend` package is not installed yet
-- `User.emailVerified` and the `VerificationToken` model already exist in `prisma/schema.prisma`, so no schema change is expected
-- Store only a hash of each token, and replace older tokens when sending a new one
-- Build the link from a configured app URL (new env variable), not from the request's Host header
-- Sender address comes from an env variable, defaulting to `onboarding@resend.dev`. Until a domain is verified in Resend, that sender delivers only to the Resend account owner's own email address
-- Existing password accounts are marked verified by a data-only migration (`verify_existing_password_users`), applied to the development database. `prisma/seed.ts` already creates the demo user verified, so it needed no change
-- The email says it can be ignored if the recipient did not register
-- The resend request gives the same answer whether or not the account exists
-- Code to change: `src/app/api/auth/register/route.ts`, `src/lib/credentials.ts`, `src/lib/db/users.ts`, `src/actions/auth.ts` and the forms in `src/components/auth/`
-- Out of scope: password reset and general rate limiting
-- Read the relevant Next.js 16 guide in `node_modules/next/dist/docs/` before writing code
 
 ## History
 
@@ -69,3 +41,4 @@ In Progress
 - **Auth setup (NextAuth + GitHub):** Added Auth.js v5 (`next-auth@beta`) with the Prisma adapter, GitHub sign-in and JWT sessions, split into `src/auth.config.ts` (providers only, used by the proxy) and `src/auth.ts` (adapter and a session callback that sets `user.id`, typed in `src/types/next-auth.d.ts`). `src/proxy.ts` redirects signed-out visitors of `/dashboard` and its subpaths to NextAuth's default sign-in page. It needs `AUTH_SECRET`, `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET`, plus `AUTH_TRUST_HOST=true` under `npm run start` or self-hosting. No migration was needed. Open follow-ups: the dashboard still shows the demo user's data and the mock user whoever signs in, there is no sign-out button, and auth has no unit tests.
 - **Auth credentials (email/password):** Added the Credentials provider, as a placeholder in `src/auth.config.ts` that `src/auth.ts` replaces with the bcrypt check (`src/lib/credentials.ts`), and `POST /api/auth/register` (name, email, password, confirmPassword; returns `{ success, data | error }` with 201, 400, 409 or 500). Input is validated with Zod (newly added; passwords are 8 characters to 72 bytes), email lookups ignore case (`src/lib/db/users.ts`) and new emails are stored in lowercase. Auth.js sign-ins that would land on `/` now go to `/dashboard` (`src/lib/auth-redirect.ts`), so a future sign-out button needs a different destination or a change to that rule. Registration, the password check and the redirect are unit tested. No migration was needed. Open follow-ups: there is no registration page, email verification or rate limiting, an email can use only one of GitHub or password, and a full GitHub sign-in was not re-tested (only the redirect to GitHub).
 - **Auth UI (sign in, register, sign out):** Replaced the Auth.js pages with `/sign-in` (GitHub button, email and password, errors) and `/register` (validated in the browser and by `POST /api/auth/register`, then back to sign-in), through server actions in `src/actions/auth.ts`; the proxy and the Auth.js `pages` config point to `/sign-in`. The bottom of the sidebar now shows the signed-in user with a shared avatar (`src/components/user/UserAvatar.tsx`, GitHub picture or initials): the avatar links to `/profile`, the name opens "Sign out" (back to `/sign-in`), and the collapsed sidebar's avatar opens both. A rotating "Did you know?" tip card (`src/lib/auth-tips.ts`) sits under the auth forms. Both pages fit the window without scrolling, with sizes following its height and field errors on the label line. The actions and helpers are unit tested, and no migration was needed. Open follow-ups: a full GitHub sign-in and the GitHub avatar were not tested, `/profile` shows the 404 page, the welcome heading still uses the mock name, every account sees the demo user's data, and there is no email verification or rate limiting.
+- **Email verification on register:** Email/password accounts must open a link emailed through Resend before they can sign in. Tokens are random, stored only as a SHA-256 hash in the existing `VerificationToken` table, expire after 24 hours, work once, and a new send replaces older ones with a one-minute cooldown (`src/lib/verification-token.ts`, `src/lib/db/verification-tokens.ts`, `src/lib/email-verification.ts`; an advisory lock stops two requests passing the cooldown together). `src/lib/email.ts` sends through Resend (`RESEND_API_KEY`, sender from `EMAIL_FROM`, default `onboarding@resend.dev`, which only delivers to the Resend account owner until a domain is verified), and links are built from `APP_URL`, never the Host header. `POST /api/auth/register` sends the email, still creates the account if sending fails, and registering again with the same password while unverified sends a new link. `GET /api/auth/verify-email` marks the account verified and redirects: success goes straight to `/sign-in?verified=1`, other results to the new `/verify-email` page. Sign-in with a correct password on an unverified account is refused with an `EmailNotVerifiedError` and a resend button; a wrong password still says only "Invalid email or password". The resend action gives the same answer for every address and sends after the response. A cookie (`src/lib/pending-verification.ts`) remembers the registering address, so resend needs no email box (the box shows only after clicking resend when the address is unknown), and the waiting tab checks every few seconds (`src/lib/watch-verification.ts`) and tells the user to continue in the tab the link opened. A data-only migration (`verify_existing_password_users`) marked existing password accounts verified; the seed already created the demo user verified. GitHub sign-in is not affected. The token, email, URL, cookie, watcher, route and action logic is unit tested (169 tests in total). Open follow-ups: someone can register with another person's address and, if its owner clicks the link, the account is verified with the registrant's password (there is no password reset yet), there is no general rate limiting, a full GitHub sign-in was not re-tested, and production needs `RESEND_API_KEY`, `EMAIL_FROM` and `APP_URL` set before `npm run db:deploy` runs the migration.
