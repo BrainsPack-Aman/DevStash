@@ -1,6 +1,7 @@
 import { compare, hash } from "bcryptjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { sendAccountExistsEmail } from "@/lib/account-exists-email";
 import { createPasswordUser, findUserByEmail } from "@/lib/db/users";
 import { sendVerificationEmail } from "@/lib/email-verification";
 import { setPendingEmail } from "@/lib/pending-verification";
@@ -13,6 +14,7 @@ vi.mock("@/lib/db/users", () => ({
 }));
 vi.mock("@/lib/email-verification", () => ({ sendVerificationEmail: vi.fn() }));
 vi.mock("@/lib/pending-verification", () => ({ setPendingEmail: vi.fn() }));
+vi.mock("@/lib/account-exists-email", () => ({ sendAccountExistsEmail: vi.fn() }));
 
 const valid = {
   name: "Test",
@@ -86,7 +88,7 @@ describe("POST /api/auth/register", () => {
     expect(createPasswordUser).not.toHaveBeenCalled();
   });
 
-  it("rejects an email that is already registered", async () => {
+  it("answers an already registered email like a new one, and sends a notice instead", async () => {
     vi.mocked(findUserByEmail).mockResolvedValue({
       id: "u0",
       name: "Existing",
@@ -98,9 +100,15 @@ describe("POST /api/auth/register", () => {
 
     const response = await register(valid);
 
-    expect(response.status).toBe(409);
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({
+      success: true,
+      data: { id: "", name: "Test", email: valid.email, verificationEmailSent: true },
+    });
+    expect(sendAccountExistsEmail).toHaveBeenCalledWith(valid.email);
     expect(createPasswordUser).not.toHaveBeenCalled();
     expect(sendVerificationEmail).not.toHaveBeenCalled();
+    expect(setPendingEmail).not.toHaveBeenCalled();
   });
 
   describe("for an account that is not verified yet", () => {
@@ -118,43 +126,55 @@ describe("POST /api/auth/register", () => {
 
       const response = await register(valid);
 
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(201);
       expect(await response.json()).toEqual({
         success: true,
-        data: { id: "u0", name: "First name", email: valid.email, verificationEmailSent: true },
+        data: { id: "u0", name: "Test", email: valid.email, verificationEmailSent: true },
       });
       expect(sendVerificationEmail).toHaveBeenCalledWith(valid.email);
       expect(setPendingEmail).toHaveBeenCalledWith(valid.email);
       expect(createPasswordUser).not.toHaveBeenCalled();
     });
 
-    it("turns away a different password without sending anything", async () => {
+    it("answers a different password the same way, sending only the notice", async () => {
       vi.mocked(findUserByEmail).mockResolvedValue(await unverified());
       const other = "another-password";
 
       const response = await register({ ...valid, password: other, confirmPassword: other });
 
-      expect(response.status).toBe(409);
-      expect((await response.json()).error).toMatch(/registered but not verified/);
+      expect(response.status).toBe(201);
+      expect(sendAccountExistsEmail).toHaveBeenCalledWith(valid.email);
       expect(sendVerificationEmail).not.toHaveBeenCalled();
       expect(setPendingEmail).not.toHaveBeenCalled();
     });
 
-    it("rejects the same password once the account is verified", async () => {
+    it("sends only the notice once the account is verified", async () => {
       vi.mocked(findUserByEmail).mockResolvedValue({
         ...(await unverified()),
         emailVerified: new Date(),
       });
 
-      expect((await register(valid)).status).toBe(409);
+      expect((await register(valid)).status).toBe(201);
+      expect(sendAccountExistsEmail).toHaveBeenCalledWith(valid.email);
       expect(sendVerificationEmail).not.toHaveBeenCalled();
     });
   });
 
-  it("rejects an email taken between the check and the insert", async () => {
+  it("treats an email taken between the check and the insert as already registered", async () => {
     vi.mocked(createPasswordUser).mockResolvedValue(null);
+    vi.mocked(findUserByEmail).mockResolvedValueOnce(null).mockResolvedValueOnce({
+      id: "u0",
+      name: "Existing",
+      email: valid.email,
+      image: null,
+      hashedPassword: null,
+      emailVerified: new Date(),
+    });
 
-    expect((await register(valid)).status).toBe(409);
+    const response = await register(valid);
+
+    expect(response.status).toBe(201);
+    expect(sendAccountExistsEmail).toHaveBeenCalledWith(valid.email);
   });
 
   it("hides database errors", async () => {

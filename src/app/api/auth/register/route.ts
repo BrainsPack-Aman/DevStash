@@ -1,15 +1,12 @@
 import { compare, hash } from "bcryptjs";
 
+import { sendAccountExistsEmail } from "@/lib/account-exists-email";
 import { registerSchema } from "@/lib/auth-schemas";
 import { createPasswordUser, findUserByEmail } from "@/lib/db/users";
 import { sendVerificationEmail } from "@/lib/email-verification";
 import { BCRYPT_ROUNDS } from "@/lib/password";
 import { setPendingEmail } from "@/lib/pending-verification";
 import type { RegisteredUser, RegisterResponse } from "@/types/auth";
-
-const EMAIL_TAKEN = "An account with this email already exists.";
-const EMAIL_UNVERIFIED =
-  "This email is registered but not verified. Use the password you first chose to get a new link.";
 
 function respond(body: RegisterResponse, status: number) {
   return Response.json(body, { status });
@@ -20,12 +17,12 @@ function fail(error: string, status: number) {
 }
 
 // The account already exists by now, so a failed email is reported, not thrown.
-async function trySendVerificationEmail(email: string): Promise<boolean> {
+async function trySend(send: () => Promise<void>, what: string): Promise<boolean> {
   try {
-    await sendVerificationEmail(email);
+    await send();
     return true;
   } catch (error) {
-    console.error("Sending the verification email failed:", error);
+    console.error(`Sending the ${what} email failed:`, error);
     return false;
   }
 }
@@ -33,26 +30,40 @@ async function trySendVerificationEmail(email: string): Promise<boolean> {
 type ExistingUser = NonNullable<Awaited<ReturnType<typeof findUserByEmail>>>;
 
 /**
- * Someone registering again before verifying, with the same password, gets a new
- * link. Nothing on the account changes, and any other password is turned away.
+ * The answer is the same whether or not the address was already registered, so
+ * the form cannot be used to find out who has an account. Only the email differs:
+ * an unverified account given its own password gets a new link, any other
+ * existing account gets a notice that it already exists.
  */
-async function registerAgain(user: ExistingUser, password: string) {
-  if (!user.hashedPassword || user.emailVerified) {
-    return fail(EMAIL_TAKEN, 409);
-  }
-  if (!(await compare(password, user.hashedPassword))) {
-    return fail(EMAIL_UNVERIFIED, 409);
+async function registerAgain(
+  user: ExistingUser,
+  input: Omit<RegisteredUser, "id">,
+  password: string,
+) {
+  // Spend the same time hashing as a new registration would.
+  await hash(password, BCRYPT_ROUNDS);
+
+  const sameUnverifiedAccount =
+    Boolean(user.hashedPassword) &&
+    !user.emailVerified &&
+    (await compare(password, user.hashedPassword as string));
+
+  if (sameUnverifiedAccount) {
+    return startVerification({ id: user.id, ...input });
   }
 
-  const { id, name, email } = user;
-  return startVerification({ id, name, email }, 200);
+  const sent = await trySend(() => sendAccountExistsEmail(user.email), "account notice");
+  return respond({ success: true, data: { id: "", ...input, verificationEmailSent: sent } }, 201);
 }
 
 /** Emails the link, remembers who is waiting for it and answers with the user. */
-async function startVerification(user: RegisteredUser, status: number) {
-  const verificationEmailSent = await trySendVerificationEmail(user.email);
+async function startVerification(user: RegisteredUser) {
+  const verificationEmailSent = await trySend(
+    () => sendVerificationEmail(user.email),
+    "verification",
+  );
   await setPendingEmail(user.email.toLowerCase());
-  return respond({ success: true, data: { ...user, verificationEmailSent } }, status);
+  return respond({ success: true, data: { ...user, verificationEmailSent } }, 201);
 }
 
 export async function POST(request: Request) {
@@ -66,12 +77,19 @@ export async function POST(request: Request) {
   try {
     const existing = await findUserByEmail(email);
     if (existing) {
-      return await registerAgain(existing, password);
+      return await registerAgain(existing, { name, email }, password);
     }
 
     const hashedPassword = await hash(password, BCRYPT_ROUNDS);
     const user = await createPasswordUser({ name, email, hashedPassword });
-    return user ? await startVerification(user, 201) : fail(EMAIL_TAKEN, 409);
+    if (user) {
+      return await startVerification(user);
+    }
+    // Taken between the check and the insert: answer as for any existing address.
+    const winner = await findUserByEmail(email);
+    return winner
+      ? await registerAgain(winner, { name, email }, password)
+      : fail("Could not create the account. Please try again.", 500);
   } catch (error) {
     console.error("Registration failed:", error);
     return fail("Could not create the account. Please try again.", 500);
