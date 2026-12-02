@@ -71,13 +71,14 @@ Production is branch `br-snowy-cake-bd8bl3y3` (endpoint `ep-cool-frost-bdexwjn0`
   - `globals.css` (Tailwind import, design tokens, animations and the Classic theme) and `themes.css` (the named themes; Lime is the starting one).
   - `fonts.ts`: every font the themes use, loaded with `next/font`.
   - `dashboard/`: the `/dashboard` route. Its `layout.tsx` loads the signed-in user and the sidebar data, and `page.tsx` renders the main area.
-  - `(auth)/`: the `/sign-in`, `/register` and `/verify-email` pages and their shared layout.
+  - `(auth)/`: the `/sign-in`, `/register`, `/verify-email`, `/forgot-password` and `/reset-password` pages and their shared layout.
   - `not-found.tsx`: the 404 page for every URL that matches no route.
   - `icon.svg` and `favicon.ico`: the browser tab icon in the Lime colors; once the page runs, `components/ThemeIcon.tsx` redraws it in the current theme's colors.
 - `src/components/dashboard/` holds the dashboard UI (shell, top bar, logo, sidebar, cards, theme selector and light/dark toggle).
 - `src/components/auth/` holds the sign-in and register forms and the "Did you know?" tip card under them (text in `src/lib/auth-tips.ts`); their sizes follow the window height through the `auth-page` variables in `globals.css`. `src/components/user/` holds the shared user avatar (picture or initials).
 - `src/actions/auth.ts` holds the sign-in and sign-out server actions, and `src/actions/email-verification.ts` the resend action.
 - Email verification: password accounts must open an emailed link before signing in. The flow is in `src/lib/email-verification.ts` (tokens in `db/verification-tokens.ts`, sending through Resend in `email.ts`), and the link opens `src/app/api/auth/verify-email/route.ts`. A cookie (`pending-verification.ts`) remembers who registered, so the waiting tab can resend and notice once the link was used (`watch-verification.ts`); the link's own tab goes straight to sign-in. It needs `RESEND_API_KEY`, optionally `EMAIL_FROM`, and `APP_URL` outside `npm run dev`.
+- Forgot password: `/forgot-password` emails a reset link to any account with that email (the same answer for every address), and `/reset-password?token=` sets the new password. Logic in `src/lib/password-reset.ts` (actions in `src/actions/password-reset.ts`, email in `password-reset-email.ts`). Tokens reuse the `VerificationToken` table with a `password-reset:` identifier prefix, are hashed, work once and expire after 1 hour. GitHub-only accounts get a "set a password" email, and completing it adds a password and marks the email verified. The new password may not equal the current one.
 - `src/components/not-found/` holds the 404 page's cursor-following eyes.
 - `src/components/home/` holds the home page, one component per section, with its motion (floating cards, scroll layers, reveal on scroll) and image slots (see `context/home-images.md`).
 - `src/components/ui/` holds the shadcn/ui components.

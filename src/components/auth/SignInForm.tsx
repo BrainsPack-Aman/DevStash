@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { signInWithCredentials } from "@/actions/auth";
@@ -9,6 +10,7 @@ import FormAlert from "@/components/auth/FormAlert";
 import FormField from "@/components/auth/FormField";
 import ResendVerificationForm from "@/components/auth/ResendVerificationForm";
 import { Button } from "@/components/ui/button";
+import { FORGOT_PASSWORD_PATH } from "@/lib/auth-routes";
 
 interface SignInFormProps {
   callbackUrl?: string;
@@ -43,6 +45,12 @@ function SignInFields({ callbackUrl, initialError }: SignInFormProps) {
           autoComplete="current-password"
           error={state?.fieldErrors?.password}
         />
+        <Link
+          href={FORGOT_PASSWORD_PATH}
+          className="block text-right text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        >
+          Forgot password?
+        </Link>
         <Button type="submit" size="lg" disabled={pending} className={AUTH_BUTTON_CLASS}>
           {pending ? "Signing in…" : "Sign in"}
         </Button>

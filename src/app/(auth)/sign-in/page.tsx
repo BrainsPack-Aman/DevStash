@@ -26,6 +26,11 @@ async function SignInOptions({ searchParams }: Pick<PageProps<"/sign-in">, "sear
           Email verified. Sign in to continue.
         </p>
       )}
+      {params.reset && !error && (
+        <p role="status" className="rounded-lg border bg-muted px-3 py-2 text-sm short:py-1.5">
+          Password updated. Sign in with your new password.
+        </p>
+      )}
       <GitHubSignIn callbackUrl={callbackUrl} />
       <div className="flex items-center gap-3 text-xs uppercase text-muted-foreground shortest:hidden">
         <span className="h-px flex-1 bg-border" />

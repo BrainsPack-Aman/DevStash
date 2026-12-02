@@ -40,3 +40,12 @@ export interface ResendState {
   success: boolean;
   fieldErrors?: FieldErrors;
 }
+
+/** Result of the reset-password action (it redirects on success). */
+export interface ResetPasswordState {
+  success: boolean;
+  error?: string;
+  // About the chosen password as a whole, shown under the last field.
+  passwordNote?: string;
+  fieldErrors?: FieldErrors;
+}
