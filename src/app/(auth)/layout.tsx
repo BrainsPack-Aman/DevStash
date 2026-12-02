@@ -5,7 +5,7 @@ import Logo from "@/components/dashboard/Logo";
 import ThemeSelector from "@/components/dashboard/ThemeSelector";
 import ThemeToggle from "@/components/dashboard/ThemeToggle";
 
-// Shared by the sign-in and register pages.
+// Shared by the sign-in, register and verify-email pages.
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="auth-page flex flex-1 flex-col bg-primary/10">

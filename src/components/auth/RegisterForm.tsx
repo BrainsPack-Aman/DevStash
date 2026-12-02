@@ -7,7 +7,7 @@ import { AUTH_BUTTON_CLASS, FORM_CLASS } from "@/components/auth/form-classes";
 import FormAlert from "@/components/auth/FormAlert";
 import FormField from "@/components/auth/FormField";
 import { Button } from "@/components/ui/button";
-import { SIGN_IN_PATH } from "@/lib/auth-routes";
+import { VERIFY_EMAIL_PATH } from "@/lib/auth-routes";
 import { registerSchema } from "@/lib/auth-schemas";
 import { getFieldErrors } from "@/lib/form-errors";
 import { registerAccount } from "@/lib/register-account";
@@ -56,7 +56,8 @@ function useRegisterForm() {
     }
     // The page is kept in memory after navigating away, so clear the passwords.
     setValues(EMPTY_VALUES);
-    router.push(`${SIGN_IN_PATH}?registered=1`);
+    const status = result.data.verificationEmailSent ? "sent" : "send-failed";
+    router.push(`${VERIFY_EMAIL_PATH}?status=${status}`);
   }
 
   return { values, setValue, fieldErrors, error, pending, submit };

@@ -11,9 +11,24 @@ export async function findUserByEmail(email: string) {
   // wildcards, so the results are checked again here.
   const matches = await prisma.user.findMany({
     where: { email: { equals: email, mode: "insensitive" } },
-    select: { id: true, name: true, email: true, image: true, hashedPassword: true },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      image: true,
+      hashedPassword: true,
+      emailVerified: true,
+    },
   });
   return matches.find((user) => user.email.toLowerCase() === email) ?? null;
+}
+
+/** Marks the account verified, keeping the date of an earlier verification. */
+export async function markEmailVerified(email: string): Promise<void> {
+  await prisma.user.updateMany({
+    where: { email, emailVerified: null },
+    data: { emailVerified: new Date() },
+  });
 }
 
 /** Creates an email/password user, or returns null when the email is taken. */

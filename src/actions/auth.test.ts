@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signInWithCredentials, signInWithGitHub, signOutUser } from "@/actions/auth";
 import { signIn, signOut } from "@/auth";
-import { INVALID_CREDENTIALS_MESSAGE, SIGN_IN_FAILED_MESSAGE } from "@/lib/auth-errors";
+import {
+  EMAIL_NOT_VERIFIED_MESSAGE,
+  INVALID_CREDENTIALS_MESSAGE,
+  SIGN_IN_FAILED_MESSAGE,
+} from "@/lib/auth-errors";
 
 // next-auth itself only loads inside Next.js, so only the error class is stood in.
 vi.mock("next-auth", () => ({
@@ -69,6 +73,17 @@ describe("signInWithCredentials", () => {
     expect(await signInWithCredentials(null, form(credentials))).toEqual({
       success: false,
       error: INVALID_CREDENTIALS_MESSAGE,
+    });
+  });
+
+  it("says when the email is not verified, and which one", async () => {
+    const error = Object.assign(authError("CredentialsSignin"), { code: "email_not_verified" });
+    vi.mocked(signIn).mockRejectedValue(error);
+
+    expect(await signInWithCredentials(null, form(credentials))).toEqual({
+      success: false,
+      error: EMAIL_NOT_VERIFIED_MESSAGE,
+      unverifiedEmail: "brad@example.com",
     });
   });
 

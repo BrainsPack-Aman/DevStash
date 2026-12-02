@@ -7,6 +7,7 @@ import { signInWithCredentials } from "@/actions/auth";
 import { AUTH_BUTTON_CLASS, FORM_CLASS } from "@/components/auth/form-classes";
 import FormAlert from "@/components/auth/FormAlert";
 import FormField from "@/components/auth/FormField";
+import ResendVerificationForm from "@/components/auth/ResendVerificationForm";
 import { Button } from "@/components/ui/button";
 
 interface SignInFormProps {
@@ -22,29 +23,35 @@ function SignInFields({ callbackUrl, initialError }: SignInFormProps) {
   const error = state ? state.error : initialError;
 
   return (
-    <form action={formAction} noValidate className={FORM_CLASS}>
-      {error && <FormAlert>{error}</FormAlert>}
-      <input type="hidden" name="callbackUrl" value={callbackUrl ?? ""} />
-      <FormField
-        label="Email"
-        name="email"
-        type="email"
-        autoComplete="email"
-        value={email}
-        onChange={(event) => setEmail(event.target.value)}
-        error={state?.fieldErrors?.email}
-      />
-      <FormField
-        label="Password"
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        error={state?.fieldErrors?.password}
-      />
-      <Button type="submit" size="lg" disabled={pending} className={AUTH_BUTTON_CLASS}>
-        {pending ? "Signing in…" : "Sign in"}
-      </Button>
-    </form>
+    <div className="space-y-(--auth-gap)">
+      <form action={formAction} noValidate className={FORM_CLASS}>
+        {error && <FormAlert>{error}</FormAlert>}
+        <input type="hidden" name="callbackUrl" value={callbackUrl ?? ""} />
+        <FormField
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          error={state?.fieldErrors?.email}
+        />
+        <FormField
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          error={state?.fieldErrors?.password}
+        />
+        <Button type="submit" size="lg" disabled={pending} className={AUTH_BUTTON_CLASS}>
+          {pending ? "Signing in…" : "Sign in"}
+        </Button>
+      </form>
+      {/* A form of its own, below, so Enter in a field still signs in. */}
+      {state?.unverifiedEmail && (
+        <ResendVerificationForm key={state.unverifiedEmail} email={state.unverifiedEmail} />
+      )}
+    </div>
   );
 }
 

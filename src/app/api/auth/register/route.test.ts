@@ -1,7 +1,9 @@
-import { compare } from "bcryptjs";
+import { compare, hash } from "bcryptjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createPasswordUser, findUserByEmail } from "@/lib/db/users";
+import { sendVerificationEmail } from "@/lib/email-verification";
+import { setPendingEmail } from "@/lib/pending-verification";
 
 import { POST } from "./route";
 
@@ -9,6 +11,8 @@ vi.mock("@/lib/db/users", () => ({
   findUserByEmail: vi.fn(),
   createPasswordUser: vi.fn(),
 }));
+vi.mock("@/lib/email-verification", () => ({ sendVerificationEmail: vi.fn() }));
+vi.mock("@/lib/pending-verification", () => ({ setPendingEmail: vi.fn() }));
 
 const valid = {
   name: "Test",
@@ -39,12 +43,27 @@ describe("POST /api/auth/register", () => {
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual({
       success: true,
-      data: { id: "u1", name: "Test", email: "test@test.com" },
+      data: { id: "u1", name: "Test", email: "test@test.com", verificationEmailSent: true },
     });
 
     const [created] = vi.mocked(createPasswordUser).mock.calls[0];
     expect(created.hashedPassword).toMatch(/^\$2[aby]\$12\$/);
     expect(await compare(valid.password, created.hashedPassword)).toBe(true);
+    expect(sendVerificationEmail).toHaveBeenCalledWith("test@test.com");
+    expect(setPendingEmail).toHaveBeenCalledWith("test@test.com");
+  });
+
+  it("still creates the account when the verification email fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(sendVerificationEmail).mockRejectedValue(new Error("rejected"));
+
+    const response = await register(valid);
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({
+      success: true,
+      data: { verificationEmailSent: false },
+    });
   });
 
   it.each([
@@ -74,12 +93,62 @@ describe("POST /api/auth/register", () => {
       email: valid.email,
       image: null,
       hashedPassword: null,
+      emailVerified: null,
     });
 
     const response = await register(valid);
 
     expect(response.status).toBe(409);
     expect(createPasswordUser).not.toHaveBeenCalled();
+    expect(sendVerificationEmail).not.toHaveBeenCalled();
+  });
+
+  describe("for an account that is not verified yet", () => {
+    const unverified = async () => ({
+      id: "u0",
+      name: "First name",
+      email: valid.email,
+      image: null,
+      hashedPassword: await hash(valid.password, 4),
+      emailVerified: null,
+    });
+
+    it("sends a new link for the same password, changing nothing", async () => {
+      vi.mocked(findUserByEmail).mockResolvedValue(await unverified());
+
+      const response = await register(valid);
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        success: true,
+        data: { id: "u0", name: "First name", email: valid.email, verificationEmailSent: true },
+      });
+      expect(sendVerificationEmail).toHaveBeenCalledWith(valid.email);
+      expect(setPendingEmail).toHaveBeenCalledWith(valid.email);
+      expect(createPasswordUser).not.toHaveBeenCalled();
+    });
+
+    it("turns away a different password without sending anything", async () => {
+      vi.mocked(findUserByEmail).mockResolvedValue(await unverified());
+      const other = "another-password";
+
+      const response = await register({ ...valid, password: other, confirmPassword: other });
+
+      expect(response.status).toBe(409);
+      expect((await response.json()).error).toMatch(/registered but not verified/);
+      expect(sendVerificationEmail).not.toHaveBeenCalled();
+      expect(setPendingEmail).not.toHaveBeenCalled();
+    });
+
+    it("rejects the same password once the account is verified", async () => {
+      vi.mocked(findUserByEmail).mockResolvedValue({
+        ...(await unverified()),
+        emailVerified: new Date(),
+      });
+
+      expect((await register(valid)).status).toBe(409);
+      expect(sendVerificationEmail).not.toHaveBeenCalled();
+    });
   });
 
   it("rejects an email taken between the check and the insert", async () => {

@@ -15,6 +15,8 @@ export const signInSchema = z.object({
   password: z.string({ error: "Password is required." }).min(1, "Password is required."),
 });
 
+export const resendVerificationSchema = z.object({ email });
+
 export const registerSchema = z
   .object(
     {

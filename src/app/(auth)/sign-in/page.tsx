@@ -21,9 +21,9 @@ async function SignInOptions({ searchParams }: Pick<PageProps<"/sign-in">, "sear
 
   return (
     <div className="space-y-(--auth-gap)">
-      {params.registered && !error && (
+      {params.verified && !error && (
         <p role="status" className="rounded-lg border bg-muted px-3 py-2 text-sm short:py-1.5">
-          Account created. Sign in to continue.
+          Email verified. Sign in to continue.
         </p>
       )}
       <GitHubSignIn callbackUrl={callbackUrl} />

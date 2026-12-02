@@ -3,7 +3,12 @@
 import { AuthError } from "next-auth";
 
 import { signIn, signOut } from "@/auth";
-import { INVALID_CREDENTIALS_MESSAGE, SIGN_IN_FAILED_MESSAGE } from "@/lib/auth-errors";
+import {
+  EMAIL_NOT_VERIFIED_CODE,
+  EMAIL_NOT_VERIFIED_MESSAGE,
+  INVALID_CREDENTIALS_MESSAGE,
+  SIGN_IN_FAILED_MESSAGE,
+} from "@/lib/auth-errors";
 import { DASHBOARD_PATH, SIGN_IN_PATH } from "@/lib/auth-routes";
 import { signInSchema } from "@/lib/auth-schemas";
 import { getFieldErrors } from "@/lib/form-errors";
@@ -37,7 +42,9 @@ export async function signInWithCredentials(
       throw error;
     }
     if (error.type === "CredentialsSignin") {
-      return { success: false, error: INVALID_CREDENTIALS_MESSAGE };
+      return "code" in error && error.code === EMAIL_NOT_VERIFIED_CODE
+        ? { success: false, error: EMAIL_NOT_VERIFIED_MESSAGE, unverifiedEmail: parsed.data.email }
+        : { success: false, error: INVALID_CREDENTIALS_MESSAGE };
     }
     console.error("Sign-in failed:", error);
     return { success: false, error: SIGN_IN_FAILED_MESSAGE };
