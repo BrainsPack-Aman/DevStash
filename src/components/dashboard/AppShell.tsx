@@ -15,8 +15,9 @@ import {
 } from "@/lib/sidebar-cookie";
 
 /**
- * The signed-in shell (top bar and sidebar) around a page. Shared by the
- * dashboard and profile layouts; render it inside a Suspense boundary.
+ * The signed-in shell (top bar and sidebar) around a page. Rendered once by
+ * `src/app/(app)/layout.tsx` for the dashboard, items and profile, inside a
+ * Suspense boundary.
  */
 export default async function AppShell({ children }: { children: React.ReactNode }) {
   // Read the request cookies first: that opts this layout out of prerendering

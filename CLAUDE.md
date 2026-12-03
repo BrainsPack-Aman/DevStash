@@ -70,9 +70,10 @@ Production is branch `br-snowy-cake-bd8bl3y3` (endpoint `ep-cool-frost-bdexwjn0`
   - `layout.tsx` (root layout, runs the theme script before first paint) and `page.tsx` (the animated home page).
   - `globals.css` (Tailwind import, design tokens, animations and the Classic theme) and `themes.css` (the named themes; Lime is the starting one).
   - `fonts.ts`: every font the themes use, loaded with `next/font`.
-  - `dashboard/`: the `/dashboard` route. Its `layout.tsx` loads the signed-in user and the sidebar data, and `page.tsx` renders the main area.
+  - `(app)/`: a route group (no URL segment) for the signed-in app: `dashboard/`, `items/[type]/` and `profile/`. Its single `layout.tsx` renders `AppShell` (loads the signed-in user and the sidebar data), so the top bar and sidebar stay mounted when moving between these pages and only the main area changes; `loading.tsx` is the main-area skeleton shown meanwhile. Put new signed-in pages here, not in their own layout.
+  - `(app)/dashboard/`: the `/dashboard` route; `page.tsx` renders the main area.
   - `(auth)/`: the `/sign-in`, `/register`, `/verify-email`, `/forgot-password` and `/reset-password` pages and their shared layout.
-  - `items/[type]/`: the `/items/<slug>` list of one system item type (protected by the proxy, shares the shell through `items/layout.tsx`); an unknown slug shows the 404 page.
+  - `(app)/items/[type]/`: the `/items/<slug>` list of one system item type (protected by the proxy); an unknown slug shows the 404 page.
   - `not-found.tsx`: the 404 page for every URL that matches no route.
   - `icon.svg` and `favicon.ico`: the browser tab icon in the Lime colors; once the page runs, `components/ThemeIcon.tsx` redraws it in the current theme's colors.
 - `src/components/dashboard/` holds the dashboard UI (shell, top bar, logo, sidebar, cards, theme selector and light/dark toggle).
