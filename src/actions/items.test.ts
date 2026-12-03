@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { updateItem } from "@/actions/items";
+import { deleteItem, updateItem } from "@/actions/items";
 import { auth } from "@/auth";
-import { updateItem as updateItemInDb } from "@/lib/db/items";
+import { deleteItem as deleteItemInDb, updateItem as updateItemInDb } from "@/lib/db/items";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
-vi.mock("@/lib/db/items", () => ({ updateItem: vi.fn() }));
+vi.mock("@/lib/db/items", () => ({ updateItem: vi.fn(), deleteItem: vi.fn() }));
 
 const payload = { title: " Hook ", description: "d", content: "c", url: null, language: "ts", tags: ["a"] };
 
@@ -50,5 +50,35 @@ describe("updateItem", () => {
     vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(updateItemInDb).mockRejectedValue(new Error("boom"));
     expect(await updateItem("i1", payload)).toMatchObject({ success: false });
+  });
+});
+
+describe("deleteItem", () => {
+  it("refuses when signed out", async () => {
+    vi.mocked(auth).mockResolvedValue(null as never);
+    expect((await deleteItem("i1")).success).toBe(false);
+    expect(deleteItemInDb).not.toHaveBeenCalled();
+  });
+
+  it("deletes with the session user", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(deleteItemInDb).mockResolvedValue(true);
+    expect(await deleteItem("i1")).toEqual({ success: true });
+    expect(deleteItemInDb).toHaveBeenCalledWith("u1", "i1");
+  });
+
+  it("reports an item the user does not own as not found", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(deleteItemInDb).mockResolvedValue(false);
+    expect(await deleteItem("i1")).toEqual({ success: false, error: "Item not found." });
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(deleteItemInDb).mockRejectedValue(new Error("boom"));
+    expect(await deleteItem("i1")).toEqual({
+      success: false,
+      error: "Something went wrong. Please try again.",
+    });
   });
 });
