@@ -1,20 +1,26 @@
-# Current Feature
+# Current Feature: Items List View
 
-<!-- feature name and short description -->
+Dynamic items listing page at `/items/[type]` that displays type-filtered items.
 
 ## Status
 
-<!-- Not started | In Progress | Completed -->
-
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Goals and Requirements -->
+- Create the dynamic route `/items/[type]` (e.g. `/items/snippets`, `/items/notes`)
+- Fetch and display the items filtered by that type
+- Show the items as a responsive grid of `ItemCard` components
+- Use two columns on medium screens and up
+- Give each card a left border in the item type's color
+- Follow the existing codebase patterns
 
 ## Notes
 
-<!-- Any extra notes -->
+- Spec: `context/features/item-list-view-spec.md`
+- The sidebar already links to `/items/<slug>` (plural slugs such as `snippets`), and those URLs currently show the 404 page.
+- `/items` is not covered by the proxy (it matches only `/dashboard` and `/profile`), and `lib/db/items.ts` still reads the demo user's data. See `docs/item-crud-architecture.md` for the proposed route, layout and per-user query design.
+- `ItemCard` already takes its left border and badge from the item type.
 
 ## History
 

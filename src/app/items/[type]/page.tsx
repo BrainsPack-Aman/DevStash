@@ -1,0 +1,73 @@
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+
+import ItemCard from "@/components/dashboard/ItemCard";
+import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
+import { itemColorVar, itemTintStyle } from "@/lib/item-type-colors";
+import { getItemsByType, getSystemItemTypeBySlug } from "@/lib/db/items";
+
+async function ItemsOfType({ slug }: { slug: string }) {
+  await connection();
+  const [type, items] = await Promise.all([getSystemItemTypeBySlug(slug), getItemsByType(slug)]);
+  // Any other slug is not an item type.
+  if (!type) notFound();
+
+  const typeName = type.name.toLowerCase();
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <header className="animate-in fade-in slide-in-from-bottom-1 duration-500 motion-reduce:animate-none">
+        <h1 className="heading flex items-center gap-3 text-2xl">
+          <ItemTypeIcon iconName={type.icon} className="text-item size-6" style={itemColorVar(type.color)} />
+          {type.name}s
+        </h1>
+        <p className="text-muted-foreground">
+          {items.length} {items.length === 1 ? typeName : `${typeName}s`}
+        </p>
+      </header>
+
+      {items.length === 0 ? (
+        <div className="flex min-h-[50vh] animate-in flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-edge bg-card/50 p-8 text-center fade-in duration-500 motion-reduce:animate-none">
+          <span
+            className="flex size-14 items-center justify-center rounded-full"
+            style={itemTintStyle(type.color)}
+          >
+            <ItemTypeIcon iconName={type.icon} className="text-item size-7" style={itemColorVar(type.color)} />
+          </span>
+          <h2 className="heading text-lg">No {typeName}s yet</h2>
+          <p className="max-w-sm text-sm text-muted-foreground">
+            When you add a {typeName}, it will show up here.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {items.map((item, index) => (
+            <ItemCard key={item.id} item={item} index={index} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function ItemsTypePage({ params }: PageProps<"/items/[type]">) {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-3 md:grid-cols-2">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="h-36 animate-pulse rounded-xl border bg-card" />
+          ))}
+        </div>
+      }
+    >
+      <ItemsOfTypeFromParams params={params} />
+    </Suspense>
+  );
+}
+
+async function ItemsOfTypeFromParams({ params }: { params: PageProps<"/items/[type]">["params"] }) {
+  const { type } = await params;
+  return <ItemsOfType slug={type} />;
+}
