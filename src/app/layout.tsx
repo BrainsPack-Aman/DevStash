@@ -4,6 +4,7 @@ import "./globals.css";
 import ThemeIcon from "@/components/ThemeIcon";
 import { Toaster } from "@/components/ui/sonner";
 import { DEFAULT_THEME_ID, THEME_INIT_SCRIPT } from "@/lib/theme";
+import { ITEM_TOASTER_ID } from "@/lib/toaster";
 
 export const metadata: Metadata = {
   title: "DevStash",
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeIcon />
         {children}
         <Toaster />
+        <Toaster id={ITEM_TOASTER_ID} position="top-center" />
       </body>
     </html>
   );
