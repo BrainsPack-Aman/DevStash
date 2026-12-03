@@ -2,7 +2,8 @@
 
 import { useId, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Folder, PanelLeft, Star, type LucideIcon } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { ChevronDown, Folder, LayoutDashboard, Star, type LucideIcon } from "lucide-react";
 
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import SidebarUser from "@/components/dashboard/SidebarUser";
@@ -23,7 +24,6 @@ interface SidebarProps {
   collections: Collection[];
   user: SessionUser;
   collapsed?: boolean;
-  onToggleCollapsed?: () => void;
   onNavigate?: () => void;
 }
 
@@ -203,30 +203,29 @@ export default function Sidebar({
   itemTypes,
   collections,
   collapsed = false,
-  onToggleCollapsed,
   onNavigate,
   user,
 }: SidebarProps) {
   const linkClass = `${LINK_CLASS} ${collapsed ? "justify-center" : ""}`;
+  const pathname = usePathname();
   const collectionSections = buildCollectionSections(collections);
 
   return (
     <div className="flex h-full flex-col">
-      {onToggleCollapsed && (
-        <div className={`flex p-2 ${collapsed ? "justify-center" : "justify-end"}`}>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-expanded={!collapsed}
-            onClick={onToggleCollapsed}
-          >
-            <PanelLeft />
-          </Button>
-        </div>
-      )}
-
       <nav className="no-scrollbar flex-1 space-y-6 overflow-y-auto p-2">
+        <Link
+          href="/dashboard"
+          onClick={onNavigate}
+          title="Dashboard"
+          aria-current={pathname === "/dashboard" ? "page" : undefined}
+          className={`${linkClass} font-medium text-foreground ${
+            pathname === "/dashboard" ? "bg-accent font-semibold" : ""
+          }`}
+        >
+          <LayoutDashboard className="size-4 shrink-0" />
+          {!collapsed && <span className="flex-1">Dashboard</span>}
+        </Link>
+
         <section>
           <SectionLabel collapsed={collapsed}>Types</SectionLabel>
           <ul className="space-y-0.5">
@@ -236,7 +235,10 @@ export default function Sidebar({
                   href={`/items/${type.slug}`}
                   onClick={onNavigate}
                   title={`${type.name}s`}
-                  className={linkClass}
+                  aria-current={pathname === `/items/${type.slug}` ? "page" : undefined}
+                  className={`${linkClass} font-medium text-foreground ${
+                    pathname === `/items/${type.slug}` ? "bg-accent font-semibold" : ""
+                  }`}
                 >
                   <ItemTypeIcon
                     iconName={type.icon}

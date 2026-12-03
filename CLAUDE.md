@@ -72,6 +72,7 @@ Production is branch `br-snowy-cake-bd8bl3y3` (endpoint `ep-cool-frost-bdexwjn0`
   - `fonts.ts`: every font the themes use, loaded with `next/font`.
   - `dashboard/`: the `/dashboard` route. Its `layout.tsx` loads the signed-in user and the sidebar data, and `page.tsx` renders the main area.
   - `(auth)/`: the `/sign-in`, `/register`, `/verify-email`, `/forgot-password` and `/reset-password` pages and their shared layout.
+  - `items/[type]/`: the `/items/<slug>` list of one system item type (protected by the proxy, shares the shell through `items/layout.tsx`); an unknown slug shows the 404 page.
   - `not-found.tsx`: the 404 page for every URL that matches no route.
   - `icon.svg` and `favicon.ico`: the browser tab icon in the Lime colors; once the page runs, `components/ThemeIcon.tsx` redraws it in the current theme's colors.
 - `src/components/dashboard/` holds the dashboard UI (shell, top bar, logo, sidebar, cards, theme selector and light/dark toggle).

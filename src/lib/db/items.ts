@@ -58,6 +58,21 @@ export async function getRecentItems(limit = RECENT_ITEMS_LIMIT): Promise<Dashbo
   return (await findItems({}, limit)).map(toDashboardItem);
 }
 
+/** Items of one system type, newest first. */
+export async function getItemsByType(slug: string): Promise<DashboardItem[]> {
+  return (await findItems({ itemType: { slug, isSystem: true } })).map(toDashboardItem);
+}
+
+/** A system item type by its URL slug (e.g. "snippets"), or null if there is none. */
+export async function getSystemItemTypeBySlug(
+  slug: string,
+): Promise<Pick<ItemType, "id" | "name" | "slug" | "icon" | "color"> | null> {
+  return prisma.itemType.findFirst({
+    where: { slug, isSystem: true },
+    select: { id: true, name: true, slug: true, icon: true, color: true },
+  });
+}
+
 export async function getItemStats(): Promise<{ totalItems: number; favoriteItems: number }> {
   const [totalItems, favoriteItems] = await Promise.all([
     prisma.item.count({ where: userWhere }),

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import Sidebar from "@/components/dashboard/Sidebar";
 import TopBar from "@/components/dashboard/TopBar";
@@ -51,21 +52,31 @@ export default function DashboardShell({
     <div className="flex h-screen flex-col">
       <TopBar onOpenMobileSidebar={() => setMobileOpen(true)} />
       <div className="flex flex-1 overflow-hidden">
-        <aside
-          className={`hidden shrink-0 border-r bg-sidebar-surface transition-[width] duration-200 md:block ${
-            collapsed ? "w-14" : "w-64"
-          }`}
-        >
-          <Sidebar
-            collapsed={collapsed}
-            onToggleCollapsed={toggleCollapsed}
-            sectionsOpen={sectionsOpen}
-            onToggleSection={toggleSection}
-            itemTypes={itemTypes}
-            collections={collections}
-            user={user}
-          />
-        </aside>
+        <div className="relative hidden shrink-0 md:block">
+          <aside
+            className={`h-full border-r bg-sidebar-surface transition-[width] duration-200 ${
+              collapsed ? "w-14" : "w-64"
+            }`}
+          >
+            <Sidebar
+              collapsed={collapsed}
+              sectionsOpen={sectionsOpen}
+              onToggleSection={toggleSection}
+              itemTypes={itemTypes}
+              collections={collections}
+              user={user}
+            />
+          </aside>
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            className="absolute top-6 right-0 z-10 flex size-6 translate-x-1/2 items-center justify-center rounded-full border border-edge bg-card text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {collapsed ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}
+          </button>
+        </div>
         <main className="flex-1 overflow-y-auto p-6">{children}</main>
       </div>
 
