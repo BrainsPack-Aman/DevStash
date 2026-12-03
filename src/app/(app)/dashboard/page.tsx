@@ -2,6 +2,7 @@ import { cache, Suspense } from "react";
 import { connection } from "next/server";
 
 import CollectionCard from "@/components/dashboard/CollectionCard";
+import { CreatedItemCards } from "@/components/dashboard/CreatedItemCards";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import ItemCard from "@/components/dashboard/ItemCard";
 import { ItemDrawerProvider } from "@/components/dashboard/ItemDrawer";
@@ -62,6 +63,7 @@ async function RecentItems() {
   const recentItems = await getRecentItems();
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <CreatedItemCards existingIds={recentItems.map((item) => item.id)} />
       {recentItems.map((item, index) => (
         <ItemCard key={item.id} item={item} index={index} />
       ))}

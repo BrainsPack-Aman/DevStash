@@ -2,9 +2,10 @@
 
 import { Pin, Star } from "lucide-react";
 
+import { useIsCreatedHere } from "@/components/dashboard/CreatedItems";
 import { useIsItemDeleted, useOpenItem } from "@/components/dashboard/ItemDrawer";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
-import { DASHBOARD_CARD_CLASS } from "@/lib/card-styles";
+import { DASHBOARD_CARD_CLASS, DASHBOARD_CARD_STATIC_CLASS } from "@/lib/card-styles";
 import { formatShortDate } from "@/lib/format";
 import { itemTintStyle } from "@/lib/item-type-colors";
 import type { DashboardItem } from "@/types/dashboard";
@@ -15,11 +16,20 @@ function getPreview(item: DashboardItem): string | undefined {
   return undefined;
 }
 
-export default function ItemCard({ item, index = 0 }: { item: DashboardItem; index?: number }) {
+interface ItemCardProps {
+  item: DashboardItem;
+  index?: number;
+  /** Force the entrance animation (the temporary card of a just-created item). */
+  animate?: boolean;
+}
+
+export default function ItemCard({ item, index = 0, animate = false }: ItemCardProps) {
   const type = item.type;
   const preview = getPreview(item);
   const openItem = useOpenItem();
   const isDeleted = useIsItemDeleted(item.id);
+  // The server card of an item created here replaces its temporary card in place: no second entrance.
+  const replacesTemporary = useIsCreatedHere(item.id) && !animate;
 
   // Just deleted: hide the card now; the server refresh removes it for good.
   if (isDeleted) return null;
@@ -38,7 +48,7 @@ export default function ItemCard({ item, index = 0 }: { item: DashboardItem; ind
         }
       }}
       style={{ borderLeftColor: type.color, animationDelay: `${index * 60}ms` }}
-      className={`${DASHBOARD_CARD_CLASS} flex cursor-pointer flex-col gap-3 border-l-[3px]`}
+      className={`${replacesTemporary ? DASHBOARD_CARD_STATIC_CLASS : DASHBOARD_CARD_CLASS} flex cursor-pointer flex-col gap-3 border-l-[3px]`}
     >
       <div className="flex items-center justify-between gap-2">
         <span

@@ -88,6 +88,44 @@ export async function getItemById(id: string): Promise<ItemDetail | null> {
   return row ? toItemDetail(row) : null;
 }
 
+/** Links to the user's tags with these names, creating the ones that do not exist yet. */
+function tagLinks(userId: string, names: string[]) {
+  return names.map((name) => ({
+    tag: { connectOrCreate: { where: { userId_name: { userId, name } }, create: { name, userId } } },
+  }));
+}
+
+export interface ItemCreateData {
+  slug: string;
+  contentType: "TEXT" | "URL";
+  title: string;
+  description: string | null;
+  content: string | null;
+  url: string | null;
+  language: string | null;
+  tags: string[];
+}
+
+/**
+ * Creates an item for `userId` under the system item type with `data.slug`, connecting or
+ * creating its tags. Returns null when that item type does not exist.
+ */
+export async function createItem(userId: string, data: ItemCreateData): Promise<ItemDetail | null> {
+  const { slug, tags, ...fields } = data;
+
+  const itemType = await prisma.itemType.findFirst({
+    where: { slug, isSystem: true },
+    select: { id: true },
+  });
+  if (!itemType) return null;
+
+  const row = await prisma.item.create({
+    data: { ...fields, userId, itemTypeId: itemType.id, tags: { create: tagLinks(userId, tags) } },
+    select: itemDetailSelect,
+  });
+  return toItemDetail(row);
+}
+
 export interface ItemUpdateData {
   title: string;
   description: string | null;

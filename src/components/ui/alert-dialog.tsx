@@ -24,6 +24,9 @@ function AlertDialogContent({
     <AlertDialogPrimitive.Portal>
       <AlertDialogPrimitive.Backdrop
         data-slot="alert-dialog-overlay"
+        // Base UI skips the backdrop of a dialog opened inside another one (the delete dialog
+        // inside the item drawer); force it so the blurred overlay covers the drawer too.
+        forceRender
         className="fixed inset-0 z-50 bg-overlay transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs"
       />
       <AlertDialogPrimitive.Popup

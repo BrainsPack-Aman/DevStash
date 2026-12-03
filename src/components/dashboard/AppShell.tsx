@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { auth } from "@/auth";
+import { CreatedItemsProvider } from "@/components/dashboard/CreatedItems";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import { SIGN_IN_PATH } from "@/lib/auth-routes";
 import { getAllCollections } from "@/lib/db/collections";
@@ -38,14 +39,16 @@ export default async function AppShell({ children }: { children: React.ReactNode
   ) as SidebarSectionsOpen;
 
   return (
-    <DashboardShell
-      initialCollapsed={initialCollapsed}
-      initialSectionsOpen={initialSectionsOpen}
-      itemTypes={itemTypes}
-      collections={collections}
-      user={{ name: name ?? null, email, image: image ?? null }}
-    >
-      {children}
-    </DashboardShell>
+    <CreatedItemsProvider>
+      <DashboardShell
+        initialCollapsed={initialCollapsed}
+        initialSectionsOpen={initialSectionsOpen}
+        itemTypes={itemTypes}
+        collections={collections}
+        user={{ name: name ?? null, email, image: image ?? null }}
+      >
+        {children}
+      </DashboardShell>
+    </CreatedItemsProvider>
   );
 }

@@ -1,20 +1,33 @@
-# Current Feature
+# Current Feature: Item Create
 
-<!-- feature name and short description -->
+Add new items through a modal dialog opened from the "New item" button in the top bar.
 
 ## Status
 
-<!-- Not started | In Progress | Completed -->
-
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Goals and Requirements -->
+- The "New item" button in the top bar opens a shadcn `Dialog` (not a drawer)
+- A type selector offers snippet, prompt, command, note and link
+- Fields shown depend on the selected type:
+  - All types: title (required), description, tags
+  - snippet and command: content, language
+  - prompt and note: content
+  - link: URL (required)
+- Server action `createItem` in `src/actions/items.ts` validates the payload with Zod and returns `{ success, data, error }`; it takes the user from the session via `auth()`
+- Query function `createItem` in `lib/db/items.ts` creates the item for the user, connecting or creating its tags, and returns the new `ItemDetail`
+- On success: a toast shows, the modal closes and the page refreshes so the new item appears in the lists
+- On failure: the modal stays open with the Zod field errors under the inputs and an error toast
 
 ## Notes
 
-<!-- Any extra notes -->
+- Spec: `context/features/item-create-spec.md`
+- Reuse the item toaster (`ITEM_TOASTER_ID`, top center) for the toasts and the tag parsing and URL validation from `src/lib/item-schemas.ts`; the create schema needs its own rules (link requires a URL, the other types do not take one)
+- Item types are looked up by system type slug (the item type id is needed to create the row); the dialog only offers the five types above, not file or image (those come later)
+- Same ownership rule as edit and delete: the new item belongs to the signed-in user, while the lists still show the demo user's items, so for now a new item shows in the lists only when the demo user creates it
+- The top bar's "New item" button is display only today (`TopBar.tsx`), and the top bar sits in the shared app shell, so the dialog's state must live in a client component there
+- No migration needed
 
 ## History
 
