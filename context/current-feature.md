@@ -1,33 +1,20 @@
-# Current Feature: Item Drawer Edit Mode
+# Current Feature
 
-Clicking Edit (pencil) in the item drawer's action bar switches the same drawer from view mode to inline edit mode.
+<!-- feature name and short description -->
 
 ## Status
 
-In Progress
+<!-- Not started | In Progress | Completed -->
+
+Not Started
 
 ## Goals
 
-- Edit button toggles the drawer into edit mode; in edit mode the action bar is replaced with Save and Cancel
-- Cancel discards changes and returns to view mode
-- Save persists via a server action, returns to view mode and refreshes the drawer data
-- Toast on save success or error
-- Editable for all types: Title (required text input), Description (optional textarea), Tags (comma-separated input, converted to an array on save)
-- Type-specific fields: Content (textarea; snippet, prompt, command, note), Language (text input; snippet, command), URL (text input; link)
-- Display only in edit mode: item type, collections, created/updated dates
-- Zod schema validates the update payload in the server action: `title` trimmed and non-empty; `description`, `content`, `language` string or null, optional; `url` valid URL or null, optional; `tags` array of trimmed non-empty strings
-- Zod errors come back in the `{ success: false, error }` response so the client can show them
-- `updateItem(itemId, data)` in `src/actions/items.ts` returns `{ success, data, error }`; it validates with Zod, gets the session via `auth()`, checks ownership, then calls the query function
-- Query function `updateItem` in `lib/db/items.ts`: on update, disconnect all existing tags and connect-or-create the new ones; returns the updated `ItemDetail` so the drawer refreshes without a second fetch
+<!-- Goals and Requirements -->
 
 ## Notes
 
-- Keep it simple: no form library, controlled inputs with local state
-- Client side: disable Save when the title is empty (UX guard only); the server-side Zod check is the source of truth
-- The content textarea is not a code editor; that comes later
-- After save, call `router.refresh()` so the underlying card list reflects the changes
-- Spec: `context/features/item-drawer-edit-spec.md`
-- Builds on the item drawer (`src/components/dashboard/ItemDrawer.tsx`), whose Edit button is not wired yet
+<!-- Any extra notes -->
 
 ## History
 
@@ -65,3 +52,4 @@ In Progress
 - **Items list view:** `/items/<slug>` (for example `/items/snippets`) now lists the items of one system item type, newest first, as a two-column grid of the existing `ItemCard`s from `src/app/items/[type]/page.tsx`, with the type's icon, name and count in the header, a skeleton while loading, a centered empty state ("No notes yet") and the themed 404 page for an unknown slug. `src/lib/db/items.ts` gained `getItemsByType` and `getSystemItemTypeBySlug`, `src/app/items/layout.tsx` wraps the page in the shared `AppShell`, and the proxy now also matches `/items/:path*`. In the sidebar, a new Dashboard link sits above the types, type names are medium weight, and the current page is highlighted (`usePathname`). The sidebar's collapse button moved out of the sidebar to a round arrow on the divider between the sidebar and the main area (`DashboardShell.tsx`). Added the research docs `docs/item-types.md` and `docs/item-crud-architecture.md` (the design for item create, update and delete) and the spec `context/features/item-list-view-spec.md`. No migration. Type check, lint and the 285 existing tests pass, and the page, empty state, 404, redirect when signed out and the arrow toggle were tried in a browser. Open follow-ups: the list still shows the demo user's items whoever is signed in (as the dashboard does), the new query and page have no unit tests, and item create, edit and delete and the item drawer are not built yet.
 - **Three-column items list:** The `/items/<slug>` grid in `src/app/items/[type]/page.tsx` now has one column on phones, two from `md` and three from `lg` (`grid-cols-1 md:grid-cols-2 lg:grid-cols-3`), and the loading skeleton uses the same classes inside the same `max-w-6xl` wrapper so the layout does not jump. `ItemCard` already truncates titles and the code preview and clamps descriptions, so it fits the narrower cards. Also: Vitest was already set up; its tests fail when run from Git Bash because the lowercase drive path loads two copies of Vitest, so `npm test` must run from PowerShell (now noted in `CLAUDE.md`). `context/coding-standards.md` gained a Testing section (Vitest, server actions, API routes and utilities only, no component tests, mock external services) and `context/ai-integration-plan.md` a testing approach with Vitest steps per phase. Type check, lint and the 285 tests pass. Open follow-up: not looked at in a browser at each width.
 - **Item drawer:** Clicking an item card (dashboard and `/items/<slug>`) opens a right-side drawer (shadcn `Sheet`, `src/components/dashboard/ItemDrawer.tsx`) that shows the item's details; there is no separate item page. `ItemDrawerProvider` (client) holds the drawer state and is wrapped around both pages, `ItemCard` is now a client component that opens it on click, Enter or Space (`useOpenItem`). The full item is fetched on click from `GET /api/items/[id]` (`src/app/api/items/[id]/route.ts`: 401 without a session, 404 for an unknown item, 500 on error), which calls the new `getItemById` in `src/lib/db/items.ts` (adds collections, file info and updated date; type `ItemDetail` in `src/types/dashboard.ts`). A newer click cancels the previous fetch, and the drawer shows a skeleton while loading and a message on failure. The action bar has Favorite (yellow star when active), Pin, Copy (content, or the URL for links), Edit and a right-aligned Delete; the body shows description, URL, content, tags, collections and created/updated dates. No migration. Type check, lint and the 294 existing tests pass. Open follow-ups: not tried in a browser, `context/screenshots/dashboard-ui-drawer.png` does not exist so the layout was not compared, Favorite, Pin, Edit and Delete do nothing yet, the route only checks that someone is signed in and still loads the demo user's items (not scoped to the session user, like the rest of the app), and `getItemById` and the route have no unit tests.
+- **Item drawer edit mode:** The Edit button in the item drawer now switches the same drawer into inline edit mode (`src/components/dashboard/ItemEditForm.tsx`, used by `ItemDrawer.tsx`): Save and Cancel replace the action bar, Cancel discards, and Save returns to view mode with the updated item and calls `router.refresh()` so the cards behind it update. Title (required), Description and Tags (comma-separated) show for every type; Content (snippet, prompt, command, note), Language (snippet, command) and URL (link) show by type; type, collections and dates are display only. Save is disabled while the title is empty. `updateItem` in `src/actions/items.ts` takes the user from the session, validates with the Zod schema in `src/lib/item-schemas.ts` (trimmed title, valid URL, trimmed unique tags, blank optional text becomes null) and returns `{ success, data }` or `{ success: false, error, fieldErrors }`. `updateItem` in `src/lib/db/items.ts` checks that the item belongs to the user, replaces the tags (connect-or-create) in one transaction and returns the updated `ItemDetail` (it shares `itemDetailSelect` and `toItemDetail` with `getItemById`). Item toasts use a second sonner `Toaster` with its own id (`ITEM_TOASTER_ID` in `src/lib/toaster.ts`, top center), so they are separate from the auth and rate-limit toasts (top right). No migration. Unit tested (305 tests in total). Open follow-ups: not tried in a browser, saving checks the signed-in user but the lists still show the demo user's items, so only the demo user can save the seeded items ("Item not found" for anyone else), `updateItem` in `db/items.ts` has no unit test, and Favorite, Pin and Delete still do nothing.
