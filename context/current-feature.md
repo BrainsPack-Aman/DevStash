@@ -1,29 +1,20 @@
-# Current Feature: Item Drawer
+# Current Feature
 
-Right-side slide-in drawer that opens when clicking an item card. It is the item detail view; there is no separate item page.
+<!-- feature name and short description -->
 
 ## Status
 
-In Progress
+<!-- Not started | In Progress | Completed -->
+
+Not Started
 
 ## Goals
 
-- Use the shadcn Sheet component, opening from the right
-- Clicking an `ItemCard` opens the drawer with that item's full data
-- Works on both the dashboard and the items list pages
-- Action bar with Favorite (star icon, yellow when active), Pin, Copy, Edit (pencil icon) and Delete (trash icon, right-aligned), laid out as in the screenshot
-- Client wrapper component manages the drawer state, since the pages are server components
-- Feels snappy: fetch on click, no page navigation
-- Full item detail (content, collections, language, etc.) is fetched on click from the API route `/api/items/[id]`
-- Query function lives in `lib/db/items.ts`; the API route calls it with an auth check
-- Drawer shows a skeleton/loading state while fetching
+<!-- Goals and Requirements -->
 
 ## Notes
 
-- Card data (title, description, tags, etc.) is still fetched by the server component as before.
-- The code editor and item-type-specific extras come later; for now only the drawer details display is built.
-- Visual reference: `context/screenshots/dashboard-ui-drawer.png`
-- Spec: `context/features/item-drawer-spec.md`
+<!-- Any extra notes -->
 
 ## History
 
@@ -60,3 +51,4 @@ In Progress
 - **GitHub account linking and robust sign-out (fix):** Signing in with GitHub from a browser whose GitHub account (Amankumar004, amansaini21892@gmail.com) matched an existing email+password user failed with `OAuthAccountNotLinked`, and since sign-in never cleared the old session cookie the browser stayed signed in as the previous user, which showed a different gmail and username. Now the GitHub provider has `allowDangerousEmailAccountLinking` (`src/auth.config.ts`), so a GitHub sign-in links to the existing account with the same email (one account, both sign-in methods; the account's own name and email stay), and a `signIn` callback in `src/auth.ts` (`canSignInWithGitHub` in `src/lib/github-link.ts`) refuses it with the existing "account already exists" message when that account has a password but never verified its email, since anyone could have pre-registered a stranger's address. The `linkAccount` event copies the GitHub avatar when the user has no picture (`setUserImageIfMissing` in `src/lib/db/users.ts`; it shows from the next sign-in). `signInWithGitHub` first expires the session cookie (`clearSessionCookies`), so an old session cannot mask a failed GitHub sign-in or get a GitHub account linked to the wrong user. Sign-out and account deletion go through `signOutAndClearCookies` (`src/lib/sign-out.ts`): `signOut({ redirect: false })`, then `clearAuthCookies` (`src/lib/auth-cookies.ts`) expires every Auth.js cookie (session and its chunks, csrf, callback-url, state, PKCE, nonce, with `__Secure-` and `__Host-` variants and the old `next-auth.` names) and `devstash-pending-email`, leaving theme and sidebar cookies, then redirects to `/sign-in`. Unit tested (285 tests in total), and sign-out was tried in a browser: the four auth cookies were gone and the page landed on `/sign-in`. Open follow-ups: the GitHub sign-in and linking were not tried with a real GitHub login, a GitHub-only account's name and email are not synced after later GitHub profile changes, and the JWT of the linking sign-in still has the old picture (none) until the next sign-in.
 - **Items list view:** `/items/<slug>` (for example `/items/snippets`) now lists the items of one system item type, newest first, as a two-column grid of the existing `ItemCard`s from `src/app/items/[type]/page.tsx`, with the type's icon, name and count in the header, a skeleton while loading, a centered empty state ("No notes yet") and the themed 404 page for an unknown slug. `src/lib/db/items.ts` gained `getItemsByType` and `getSystemItemTypeBySlug`, `src/app/items/layout.tsx` wraps the page in the shared `AppShell`, and the proxy now also matches `/items/:path*`. In the sidebar, a new Dashboard link sits above the types, type names are medium weight, and the current page is highlighted (`usePathname`). The sidebar's collapse button moved out of the sidebar to a round arrow on the divider between the sidebar and the main area (`DashboardShell.tsx`). Added the research docs `docs/item-types.md` and `docs/item-crud-architecture.md` (the design for item create, update and delete) and the spec `context/features/item-list-view-spec.md`. No migration. Type check, lint and the 285 existing tests pass, and the page, empty state, 404, redirect when signed out and the arrow toggle were tried in a browser. Open follow-ups: the list still shows the demo user's items whoever is signed in (as the dashboard does), the new query and page have no unit tests, and item create, edit and delete and the item drawer are not built yet.
 - **Three-column items list:** The `/items/<slug>` grid in `src/app/items/[type]/page.tsx` now has one column on phones, two from `md` and three from `lg` (`grid-cols-1 md:grid-cols-2 lg:grid-cols-3`), and the loading skeleton uses the same classes inside the same `max-w-6xl` wrapper so the layout does not jump. `ItemCard` already truncates titles and the code preview and clamps descriptions, so it fits the narrower cards. Also: Vitest was already set up; its tests fail when run from Git Bash because the lowercase drive path loads two copies of Vitest, so `npm test` must run from PowerShell (now noted in `CLAUDE.md`). `context/coding-standards.md` gained a Testing section (Vitest, server actions, API routes and utilities only, no component tests, mock external services) and `context/ai-integration-plan.md` a testing approach with Vitest steps per phase. Type check, lint and the 285 tests pass. Open follow-up: not looked at in a browser at each width.
+- **Item drawer:** Clicking an item card (dashboard and `/items/<slug>`) opens a right-side drawer (shadcn `Sheet`, `src/components/dashboard/ItemDrawer.tsx`) that shows the item's details; there is no separate item page. `ItemDrawerProvider` (client) holds the drawer state and is wrapped around both pages, `ItemCard` is now a client component that opens it on click, Enter or Space (`useOpenItem`). The full item is fetched on click from `GET /api/items/[id]` (`src/app/api/items/[id]/route.ts`: 401 without a session, 404 for an unknown item, 500 on error), which calls the new `getItemById` in `src/lib/db/items.ts` (adds collections, file info and updated date; type `ItemDetail` in `src/types/dashboard.ts`). A newer click cancels the previous fetch, and the drawer shows a skeleton while loading and a message on failure. The action bar has Favorite (yellow star when active), Pin, Copy (content, or the URL for links), Edit and a right-aligned Delete; the body shows description, URL, content, tags, collections and created/updated dates. No migration. Type check, lint and the 294 existing tests pass. Open follow-ups: not tried in a browser, `context/screenshots/dashboard-ui-drawer.png` does not exist so the layout was not compared, Favorite, Pin, Edit and Delete do nothing yet, the route only checks that someone is signed in and still loads the demo user's items (not scoped to the session user, like the rest of the app), and `getItemById` and the route have no unit tests.
