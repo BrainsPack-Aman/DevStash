@@ -1,9 +1,15 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { auth } from "@/auth";
-import { changePassword as changeUserPassword, deleteAccount as deleteUserAccount } from "@/lib/account";
+import {
+  changePassword as changeUserPassword,
+  deleteAccount as deleteUserAccount,
+  setPassword as setAccountPassword,
+} from "@/lib/account";
 import { requestDeletionCode, verifyDeletionCode } from "@/lib/account-deletion";
-import { changePasswordSchema, deleteAccountCodeSchema } from "@/lib/auth-schemas";
+import { changePasswordSchema, deleteAccountCodeSchema, setPasswordSchema } from "@/lib/auth-schemas";
 import { getFieldErrors } from "@/lib/form-errors";
 import { signOutAndClearCookies } from "@/lib/sign-out";
 import type { ChangePasswordState, DeleteAccountState } from "@/types/profile";
@@ -48,6 +54,40 @@ export async function changePassword(
     case "no-password":
       return { success: false, error: "This account has no password. Use Forgot password to set one." };
   }
+}
+
+/** Gives a signed-in account without a password (GitHub only) its first one. */
+export async function setPassword(
+  _previous: ChangePasswordState | null,
+  formData: FormData,
+): Promise<ChangePasswordState> {
+  const userId = (await auth())?.user?.id;
+  if (!userId) {
+    return { success: false, error: SIGNED_OUT_MESSAGE };
+  }
+
+  const parsed = setPasswordSchema.safeParse({
+    password: formData.get("password"),
+    confirmPassword: formData.get("confirmPassword"),
+  });
+  if (!parsed.success) {
+    return { success: false, fieldErrors: getFieldErrors(parsed.error) };
+  }
+
+  let result;
+  try {
+    result = await setAccountPassword(userId, parsed.data.password);
+  } catch (error) {
+    console.error("Setting the password failed:", error);
+    return { success: false, error: FAILED_MESSAGE };
+  }
+
+  if (result === "has-password") {
+    return { success: false, error: "This account already has a password. Use Change password." };
+  }
+  // The page shows Change password from now on.
+  revalidatePath("/profile");
+  return { success: true };
 }
 
 /** Emails the signed-in user the code that confirms deleting their account. */

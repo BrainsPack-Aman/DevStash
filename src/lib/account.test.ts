@@ -1,13 +1,14 @@
 import { compare, hash } from "bcryptjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { changePassword, deleteAccount } from "@/lib/account";
-import { deleteUserById, findUserPasswordHash, setUserPassword } from "@/lib/db/users";
+import { changePassword, deleteAccount, setPassword } from "@/lib/account";
+import { deleteUserById, findUserPasswordHash, setUserPassword, setUserPasswordIfNone } from "@/lib/db/users";
 
 vi.mock("@/lib/db/users", () => ({
   deleteUserById: vi.fn(),
   findUserPasswordHash: vi.fn(),
   setUserPassword: vi.fn(),
+  setUserPasswordIfNone: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -44,6 +45,25 @@ describe("changePassword", () => {
 
     expect(await changePassword("u1", "x", "new-password")).toBe("no-password");
     expect(setUserPassword).not.toHaveBeenCalled();
+  });
+});
+
+describe("setPassword", () => {
+  it("stores a hash of the first password", async () => {
+    vi.mocked(setUserPasswordIfNone).mockResolvedValue(true);
+
+    expect(await setPassword("u1", "new-password")).toBe("success");
+
+    const [userId, saved] = vi.mocked(setUserPasswordIfNone).mock.calls[0];
+    expect(userId).toBe("u1");
+    expect(saved).not.toBe("new-password");
+    expect(await compare("new-password", saved)).toBe(true);
+  });
+
+  it("refuses an account that already has a password", async () => {
+    vi.mocked(setUserPasswordIfNone).mockResolvedValue(false);
+
+    expect(await setPassword("u1", "new-password")).toBe("has-password");
   });
 });
 

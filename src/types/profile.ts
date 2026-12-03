@@ -15,7 +15,7 @@ export interface ProfileData {
   image: string | null;
   // ISO date the account was created
   createdAt: string;
-  // false for GitHub-only accounts, which have no password to change
+  // false for GitHub-only accounts: they can set a password but have none to change
   hasPassword: boolean;
   totalItems: number;
   totalCollections: number;

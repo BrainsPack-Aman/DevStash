@@ -50,6 +50,27 @@ export async function setUserPassword(userId: string, hashedPassword: string): P
   ]);
 }
 
+/**
+ * Sets the password only if the account has none yet, in one statement, so a
+ * stale form can never replace an existing password. Returns false when the
+ * account already had one (or is gone). A first password also marks the email
+ * verified, so the account can sign in with it.
+ */
+export async function setUserPasswordIfNone(userId: string, hashedPassword: string): Promise<boolean> {
+  const { count } = await prisma.user.updateMany({
+    where: { id: userId, hashedPassword: null },
+    data: { hashedPassword },
+  });
+  if (count === 0) {
+    return false;
+  }
+  await prisma.user.updateMany({
+    where: { id: userId, emailVerified: null },
+    data: { emailVerified: new Date() },
+  });
+  return true;
+}
+
 /** The stored password hash, or null for an unknown user or one without a password. */
 export async function findUserPasswordHash(userId: string): Promise<string | null> {
   const user = await prisma.user.findUnique({

@@ -7,6 +7,7 @@ import ChangePasswordForm from "@/components/profile/ChangePasswordForm";
 import DeleteAccountDialog from "@/components/profile/DeleteAccountDialog";
 import ProfileInfo from "@/components/profile/ProfileInfo";
 import ProfileStats from "@/components/profile/ProfileStats";
+import SetPasswordForm from "@/components/profile/SetPasswordForm";
 import { SIGN_IN_PATH } from "@/lib/auth-routes";
 import { getProfile } from "@/lib/db/profile";
 
@@ -40,11 +41,20 @@ export default async function ProfilePage() {
 
       <DashboardSection title="Account" description="Manage your password and your account.">
         <div className="space-y-6">
-          {profile.hasPassword && (
+          {profile.hasPassword ? (
             <div className="space-y-3">
               <h3 className="text-sm font-medium">Change password</h3>
               <p className="text-sm text-muted-foreground">Update the password you use to sign in.</p>
               <ChangePasswordForm />
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <h3 className="text-sm font-medium">Set password</h3>
+              <p className="text-sm text-muted-foreground">
+                You signed in with GitHub, so this account has no password yet. Set one to also sign in
+                with your email.
+              </p>
+              <SetPasswordForm />
             </div>
           )}
           <div className="space-y-3">

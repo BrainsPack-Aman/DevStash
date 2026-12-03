@@ -1,14 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { changePassword, deleteAccount, sendDeleteAccountCode } from "@/actions/profile";
+import { revalidatePath } from "next/cache";
+
+import { changePassword, deleteAccount, sendDeleteAccountCode, setPassword } from "@/actions/profile";
 import { auth } from "@/auth";
-import { changePassword as changeUserPassword, deleteAccount as deleteUserAccount } from "@/lib/account";
+import {
+  changePassword as changeUserPassword,
+  deleteAccount as deleteUserAccount,
+  setPassword as setUserPassword,
+} from "@/lib/account";
 import { requestDeletionCode, verifyDeletionCode } from "@/lib/account-deletion";
 import { signOutAndClearCookies } from "@/lib/sign-out";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/sign-out", () => ({ signOutAndClearCookies: vi.fn() }));
-vi.mock("@/lib/account", () => ({ changePassword: vi.fn(), deleteAccount: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/account", () => ({ changePassword: vi.fn(), deleteAccount: vi.fn(), setPassword: vi.fn() }));
 vi.mock("@/lib/account-deletion", () => ({ requestDeletionCode: vi.fn(), verifyDeletionCode: vi.fn() }));
 
 function form(values: Record<string, string>) {
@@ -157,5 +164,57 @@ describe("deleteAccount", () => {
 
     expect(state.success).toBe(false);
     expect(signOutAndClearCookies).not.toHaveBeenCalled();
+  });
+});
+
+describe("setPassword", () => {
+  const newFields = { password: "new-password", confirmPassword: "new-password" };
+
+  it("needs a session", async () => {
+    vi.mocked(auth).mockResolvedValue(null as never);
+
+    const state = await setPassword(null, form(newFields));
+
+    expect(state.success).toBe(false);
+    expect(setUserPassword).not.toHaveBeenCalled();
+  });
+
+  it("returns field errors when the passwords differ", async () => {
+    signedIn();
+
+    const state = await setPassword(null, form({ ...newFields, confirmPassword: "different" }));
+
+    expect(state).toEqual({ success: false, fieldErrors: { confirmPassword: "Passwords do not match." } });
+    expect(setUserPassword).not.toHaveBeenCalled();
+  });
+
+  it("sets the password of the signed-in user and refreshes the profile", async () => {
+    signedIn();
+    vi.mocked(setUserPassword).mockResolvedValue("success");
+
+    expect(await setPassword(null, form(newFields))).toEqual({ success: true });
+    expect(setUserPassword).toHaveBeenCalledWith("u1", "new-password");
+    expect(revalidatePath).toHaveBeenCalledWith("/profile");
+  });
+
+  it("refuses an account that already has a password", async () => {
+    signedIn();
+    vi.mocked(setUserPassword).mockResolvedValue("has-password");
+
+    const state = await setPassword(null, form(newFields));
+
+    expect(state.success).toBe(false);
+    expect(state.error).toContain("already has a password");
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("reports a failure without leaking details", async () => {
+    signedIn();
+    vi.mocked(setUserPassword).mockRejectedValue(new Error("db down"));
+
+    expect(await setPassword(null, form(newFields))).toEqual({
+      success: false,
+      error: "Something went wrong. Please try again.",
+    });
   });
 });
