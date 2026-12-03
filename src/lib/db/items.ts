@@ -132,6 +132,15 @@ export async function updateItem(
   });
 }
 
+/**
+ * Deletes an item that belongs to `userId`. Its tag and collection links go with it; the tags
+ * and collections stay. Returns false when the user has no such item.
+ */
+export async function deleteItem(userId: string, id: string): Promise<boolean> {
+  const { count } = await prisma.item.deleteMany({ where: { id, userId } });
+  return count > 0;
+}
+
 /** Items of one system type, newest first. */
 export async function getItemsByType(slug: string): Promise<DashboardItem[]> {
   return (await findItems({ itemType: { slug, isSystem: true } })).map(toDashboardItem);

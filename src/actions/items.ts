@@ -1,7 +1,7 @@
 "use server";
 
 import { auth } from "@/auth";
-import { updateItem as updateItemInDb } from "@/lib/db/items";
+import { deleteItem as deleteItemInDb, updateItem as updateItemInDb } from "@/lib/db/items";
 import { getFieldErrors } from "@/lib/form-errors";
 import { updateItemSchema, type UpdateItemInput } from "@/lib/item-schemas";
 import type { FieldErrors } from "@/types/auth";
@@ -10,6 +10,23 @@ import type { ItemDetail } from "@/types/dashboard";
 export type UpdateItemResult =
   | { success: true; data: ItemDetail }
   | { success: false; error: string; fieldErrors?: FieldErrors };
+
+export type DeleteItemResult = { success: true } | { success: false; error: string };
+
+export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
+  // The owner always comes from the session, never from the caller.
+  const userId = (await auth())?.user?.id;
+  if (!userId) return { success: false, error: "Your session has expired. Sign in again." };
+
+  try {
+    const deleted = await deleteItemInDb(userId, itemId);
+    if (!deleted) return { success: false, error: "Item not found." };
+    return { success: true };
+  } catch (error) {
+    console.error("Deleting the item failed:", error);
+    return { success: false, error: "Something went wrong. Please try again." };
+  }
+}
 
 export async function updateItem(itemId: string, data: UpdateItemInput): Promise<UpdateItemResult> {
   // The owner always comes from the session, never from the payload.

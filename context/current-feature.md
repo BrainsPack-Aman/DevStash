@@ -1,20 +1,31 @@
-# Current Feature
+# Current Feature: Delete Items
 
-<!-- feature name and short description -->
+Let users delete an item from the item drawer, after a shadcn/ui confirmation, with a success toast.
 
 ## Status
 
-<!-- Not started | In Progress | Completed -->
-
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Goals and Requirements -->
+- The Delete (trash) button in the item drawer's action bar opens a confirmation dialog built with the shadcn/ui `AlertDialog` (`src/components/ui/alert-dialog.tsx`)
+- The dialog names the item being deleted, says the deletion cannot be undone, and has Cancel and a destructive Delete button
+- Confirming deletes the item; Cancel closes the dialog and keeps the item
+- The Delete button shows a pending state and the dialog cannot be dismissed twice while deleting
+- On success: the dialog and the drawer close, a success toast ("Item deleted.") shows, and the card lists behind the drawer refresh so the item disappears
+- On failure: the item stays, the drawer stays open, and an error toast shows
+- Server action `deleteItem(itemId)` in `src/actions/items.ts` returns `{ success, error }`; it gets the session via `auth()`, checks ownership and calls the query function
+- Query function `deleteItem(userId, id)` in `lib/db/items.ts` deletes only an item that belongs to the user and reports whether one was deleted (join rows for tags and collections cascade; the tags and collections themselves stay)
+- An item the user does not own, or that no longer exists, returns "Item not found." and deletes nothing
+- Unit tests for the server action (signed out, not found, success, database error)
 
 ## Notes
 
-<!-- Any extra notes -->
+- Reuse the item toaster (`ITEM_TOASTER_ID`, top center) for the toasts so they stay separate from the auth toasts
+- Same ownership rule as item edit: deletion is checked against the signed-in user, while the lists still show the demo user's items, so for now only the demo user can delete the seeded items
+- Deleting files or images from storage is out of scope (file items are not built yet)
+- No migration needed: `ItemTag` and `ItemCollection` already cascade on item delete
+- Inline spec, no spec file; builds on the item drawer and edit mode (`ItemDrawer.tsx`, `src/actions/items.ts`)
 
 ## History
 

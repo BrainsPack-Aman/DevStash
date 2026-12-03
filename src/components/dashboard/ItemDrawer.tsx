@@ -2,8 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Pencil, Pin, Star, Trash2 } from "lucide-react";
+import { Check, Copy, Pencil, Pin, Star } from "lucide-react";
 
+import DeleteItemDialog from "@/components/dashboard/DeleteItemDialog";
 import ItemEditForm from "@/components/dashboard/ItemEditForm";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,13 @@ type DrawerState =
   | { status: "ready"; item: ItemDetail };
 
 const OpenItemContext = createContext<((id: string) => void) | null>(null);
+// Ids deleted in this session. Cards hide at once instead of waiting for the server refresh.
+const DeletedItemsContext = createContext<ReadonlySet<string>>(new Set());
+
+/** True when the item was just deleted from the drawer, so its card should disappear now. */
+export function useIsItemDeleted(id: string): boolean {
+  return useContext(DeletedItemsContext).has(id);
+}
 
 /** Opens the item drawer for the given item id. Must be used inside `ItemDrawerProvider`. */
 export function useOpenItem(): (id: string) => void {
@@ -30,6 +38,7 @@ export function useOpenItem(): (id: string) => void {
 export function ItemDrawerProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [deletedIds, setDeletedIds] = useState<ReadonlySet<string>>(new Set());
   const [state, setState] = useState<DrawerState>({ status: "closed" });
   const controller = useRef<AbortController | null>(null);
 
@@ -65,6 +74,14 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
     router.refresh();
   }
 
+  function handleDeleted(id: string) {
+    setDeletedIds((previous) => new Set(previous).add(id));
+    setOpen(false);
+    setState({ status: "closed" });
+    // The deleted card is gone from the server-rendered lists.
+    router.refresh();
+  }
+
   function handleOpenChange(next: boolean) {
     setOpen(next);
     if (!next) controller.current?.abort();
@@ -72,10 +89,10 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
 
   return (
     <OpenItemContext.Provider value={openItem}>
-      {children}
+      <DeletedItemsContext.Provider value={deletedIds}>{children}</DeletedItemsContext.Provider>
       <Sheet open={open} onOpenChange={handleOpenChange}>
         <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
-          <DrawerBody state={state} onSaved={handleSaved} />
+          <DrawerBody state={state} onSaved={handleSaved} onDeleted={handleDeleted} />
         </SheetContent>
       </Sheet>
     </OpenItemContext.Provider>
@@ -85,12 +102,16 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
 function DrawerBody({
   state,
   onSaved,
+  onDeleted,
 }: {
   state: DrawerState;
   onSaved: (item: ItemDetail) => void;
+  onDeleted: (id: string) => void;
 }) {
   // Keyed by id so edit mode never carries over to another item.
-  if (state.status === "ready") return <ItemDetails key={state.item.id} item={state.item} onSaved={onSaved} />;
+  if (state.status === "ready") {
+    return <ItemDetails key={state.item.id} item={state.item} onSaved={onSaved} onDeleted={onDeleted} />;
+  }
 
   const isError = state.status === "error";
   return (
@@ -122,7 +143,15 @@ function DrawerSkeleton() {
   );
 }
 
-function ItemDetails({ item, onSaved }: { item: ItemDetail; onSaved: (item: ItemDetail) => void }) {
+function ItemDetails({
+  item,
+  onSaved,
+  onDeleted,
+}: {
+  item: ItemDetail;
+  onSaved: (item: ItemDetail) => void;
+  onDeleted: (id: string) => void;
+}) {
   const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState(false);
   const copyValue = item.contentType === "URL" ? item.url : item.content;
@@ -183,9 +212,7 @@ function ItemDetails({ item, onSaved }: { item: ItemDetail; onSaved: (item: Item
           <Pencil className="size-4" />
           Edit
         </Button>
-        <Button variant="ghost" size="icon-sm" className="ml-auto text-destructive" aria-label="Delete">
-          <Trash2 className="size-4" />
-        </Button>
+        <DeleteItemDialog itemId={item.id} title={item.title} onDeleted={() => onDeleted(item.id)} />
       </div>
 
       <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-6">

@@ -2,7 +2,7 @@
 
 import { Pin, Star } from "lucide-react";
 
-import { useOpenItem } from "@/components/dashboard/ItemDrawer";
+import { useIsItemDeleted, useOpenItem } from "@/components/dashboard/ItemDrawer";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import { DASHBOARD_CARD_CLASS } from "@/lib/card-styles";
 import { formatShortDate } from "@/lib/format";
@@ -19,6 +19,10 @@ export default function ItemCard({ item, index = 0 }: { item: DashboardItem; ind
   const type = item.type;
   const preview = getPreview(item);
   const openItem = useOpenItem();
+  const isDeleted = useIsItemDeleted(item.id);
+
+  // Just deleted: hide the card now; the server refresh removes it for good.
+  if (isDeleted) return null;
 
   return (
     <article
