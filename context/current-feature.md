@@ -1,26 +1,20 @@
-# Current Feature: Items List View
+# Current Feature
 
-Dynamic items listing page at `/items/[type]` that displays type-filtered items.
+<!-- feature name and short description -->
 
 ## Status
 
-In Progress
+<!-- Not started | In Progress | Completed -->
+
+Not Started
 
 ## Goals
 
-- Create the dynamic route `/items/[type]` (e.g. `/items/snippets`, `/items/notes`)
-- Fetch and display the items filtered by that type
-- Show the items as a responsive grid of `ItemCard` components
-- Use two columns on medium screens and up
-- Give each card a left border in the item type's color
-- Follow the existing codebase patterns
+<!-- Goals and Requirements -->
 
 ## Notes
 
-- Spec: `context/features/item-list-view-spec.md`
-- The sidebar already links to `/items/<slug>` (plural slugs such as `snippets`), and those URLs currently show the 404 page.
-- `/items` is not covered by the proxy (it matches only `/dashboard` and `/profile`), and `lib/db/items.ts` still reads the demo user's data. See `docs/item-crud-architecture.md` for the proposed route, layout and per-user query design.
-- `ItemCard` already takes its left border and badge from the item type.
+<!-- Any extra notes -->
 
 ## History
 
@@ -55,3 +49,4 @@ In Progress
 - **Rate limiting for auth:** Upstash Redis with `@upstash/ratelimit` (sliding window) limits sign-in (5 per 15 min, IP + email), register (3 per hour, IP), forgot password (3 per hour, IP), reset password (5 per 15 min, IP) and resend verification (3 per 15 min, IP + email). The reusable `src/lib/rate-limit.ts` returns `{ success, remaining, reset }`, takes the IP from the first `x-forwarded-for` entry (then `x-real-ip`), keys by lowercase email where it applies, and fails open when Upstash is not configured or cannot be reached (so limiting is off until `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set). The register route answers 429 with a `Retry-After` header; the other endpoints are server actions, so they return `rateLimited: true` with the message ("Too many attempts. Please try again in X minutes.") in their state. Every attempt counts, including successful sign-ins. A themed sonner `Toaster` (`src/components/ui/sonner.tsx`, top right, follows the theme's tokens and light or dark mode) is mounted in the root layout, and the sign-in, register, forgot password, reset password and resend verification forms show the refusal as a toast (`useRateLimitToast`, one toast id so repeats replace it); other form errors stay inline. New env vars are in `.env.example`. Unit tested (251 tests in total). Open follow-ups: not tried against a real Upstash database or in a browser, change password and the account deletion code check are still not rate limited, behind a proxy that sets neither `x-forwarded-for` nor `x-real-ip` all callers share one "unknown" bucket, and the toast may cover the top bar's buttons in the top right corner.
 - **Rate limit counts failed sign-ins only (fix):** The sign-in limit (5 per 15 minutes per IP and email) used to count every submit, so testing with a correct password could lock a user out. Each attempt is still counted before the password is checked (so the limit stays atomic), but a correct password now clears that email's counter through the new `resetActionRateLimit` in `src/lib/rate-limit.ts` (Upstash `resetUsedTokens`; it never throws, so a failed reset cannot break a sign-in), called from `signInWithCredentials` in `src/actions/auth.ts` after a successful sign-in and also when the password was right but the email is not verified yet. Wrong passwords still count. A Playwright run against the dev server showed that two different emails from one browser and IP are counted separately (A limited on the 6th attempt, B unaffected), so the earlier report of one user limiting another was not a sign-in bug: register, forgot password and reset password are keyed by IP only and are shared by everyone on one IP. Unit tested (258 tests in total). Open follow-ups: not tried against Upstash or in a browser after this change, the local and production env files share one Upstash database (a separate development database would keep test counters out of production), and register and forgot password are still counted per IP only.
 - **GitHub account linking and robust sign-out (fix):** Signing in with GitHub from a browser whose GitHub account (Amankumar004, amansaini21892@gmail.com) matched an existing email+password user failed with `OAuthAccountNotLinked`, and since sign-in never cleared the old session cookie the browser stayed signed in as the previous user, which showed a different gmail and username. Now the GitHub provider has `allowDangerousEmailAccountLinking` (`src/auth.config.ts`), so a GitHub sign-in links to the existing account with the same email (one account, both sign-in methods; the account's own name and email stay), and a `signIn` callback in `src/auth.ts` (`canSignInWithGitHub` in `src/lib/github-link.ts`) refuses it with the existing "account already exists" message when that account has a password but never verified its email, since anyone could have pre-registered a stranger's address. The `linkAccount` event copies the GitHub avatar when the user has no picture (`setUserImageIfMissing` in `src/lib/db/users.ts`; it shows from the next sign-in). `signInWithGitHub` first expires the session cookie (`clearSessionCookies`), so an old session cannot mask a failed GitHub sign-in or get a GitHub account linked to the wrong user. Sign-out and account deletion go through `signOutAndClearCookies` (`src/lib/sign-out.ts`): `signOut({ redirect: false })`, then `clearAuthCookies` (`src/lib/auth-cookies.ts`) expires every Auth.js cookie (session and its chunks, csrf, callback-url, state, PKCE, nonce, with `__Secure-` and `__Host-` variants and the old `next-auth.` names) and `devstash-pending-email`, leaving theme and sidebar cookies, then redirects to `/sign-in`. Unit tested (285 tests in total), and sign-out was tried in a browser: the four auth cookies were gone and the page landed on `/sign-in`. Open follow-ups: the GitHub sign-in and linking were not tried with a real GitHub login, a GitHub-only account's name and email are not synced after later GitHub profile changes, and the JWT of the linking sign-in still has the old picture (none) until the next sign-in.
+- **Items list view:** `/items/<slug>` (for example `/items/snippets`) now lists the items of one system item type, newest first, as a two-column grid of the existing `ItemCard`s from `src/app/items/[type]/page.tsx`, with the type's icon, name and count in the header, a skeleton while loading, a centered empty state ("No notes yet") and the themed 404 page for an unknown slug. `src/lib/db/items.ts` gained `getItemsByType` and `getSystemItemTypeBySlug`, `src/app/items/layout.tsx` wraps the page in the shared `AppShell`, and the proxy now also matches `/items/:path*`. In the sidebar, a new Dashboard link sits above the types, type names are medium weight, and the current page is highlighted (`usePathname`). The sidebar's collapse button moved out of the sidebar to a round arrow on the divider between the sidebar and the main area (`DashboardShell.tsx`). Added the research docs `docs/item-types.md` and `docs/item-crud-architecture.md` (the design for item create, update and delete) and the spec `context/features/item-list-view-spec.md`. No migration. Type check, lint and the 285 existing tests pass, and the page, empty state, 404, redirect when signed out and the arrow toggle were tried in a browser. Open follow-ups: the list still shows the demo user's items whoever is signed in (as the dashboard does), the new query and page have no unit tests, and item create, edit and delete and the item drawer are not built yet.
