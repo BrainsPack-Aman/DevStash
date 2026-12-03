@@ -42,8 +42,6 @@ const textareaClass =
 
 /** Wait this long after typing stops before guessing; a paste guesses at once. */
 const GUESS_DELAY_MS = 300;
-/** The AI is asked this long after the rules have filled the form, so a quick edit costs nothing. */
-const AI_DELAY_MS = 600;
 /** Shorter text is not worth an AI call. */
 const MIN_AI_CHARS = 8;
 
@@ -71,8 +69,7 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
   const [pending, startTransition] = useTransition();
 
   const guessTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const aiTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Counts guesses, so an answer that arrives after the text changed is dropped.
+  // Counts guesses, so a basic guess that arrives after the text changed is dropped.
   const guessId = useRef(0);
   const justPasted = useRef(false);
   // The AI draft of this dialog: sent with Create so the item uses up a free credit.
@@ -96,16 +93,15 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
   useEffect(
     () => () => {
       if (guessTimer.current) clearTimeout(guessTimer.current);
-      if (aiTimer.current) clearTimeout(aiTimer.current);
     },
     [],
   );
 
   function clearTimers() {
     if (guessTimer.current) clearTimeout(guessTimer.current);
-    if (aiTimer.current) clearTimeout(aiTimer.current);
   }
 
+  /** Runs only when the user clicks "Fill with AI", so a credit is never reserved while they are still writing. */
   async function runAi(text: string, id: number, forcedType: NewItemTypeValue | undefined) {
     if (aiStopped.current || isAiExhausted() || text.trim().length < MIN_AI_CHARS) return;
 
@@ -118,6 +114,8 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
         linkMetadata: pageInfo.current ?? undefined,
       }),
     );
+    // Keep the draft even if the text changed meanwhile, so the credit it reserved is not lost track of.
+    if (result.success) draftId.current = result.data.draftId;
     if (id !== guessId.current) return;
     setAiBusy(false);
 
@@ -134,19 +132,19 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
       return;
     }
 
-    draftId.current = result.data.draftId;
     const merged = mergeSuggestion(rulesGuess.current, result.data.suggestion);
     setState((previous) => applyGuess(previous, merged, "ai"));
   }
 
-  function scheduleAi(text: string, id: number, forcedType: NewItemTypeValue | undefined, delay: number) {
-    if (aiTimer.current) clearTimeout(aiTimer.current);
-    aiTimer.current = setTimeout(() => void runAi(text, id, forcedType), delay);
+  function handleFillWithAi() {
+    if (fetching || aiBusy || tooLarge) return;
+    const typed = latest.current;
+    const forcedType = typed.sources.type === "user" ? typed.values.type : undefined;
+    void runAi(pasted, ++guessId.current, forcedType);
   }
 
   function runGuess(text: string, forced?: NewItemTypeValue) {
     const id = ++guessId.current;
-    if (aiTimer.current) clearTimeout(aiTimer.current);
 
     const typed = latest.current;
     const forcedType = forced ?? (typed.sources.type === "user" ? typed.values.type : undefined);
@@ -160,12 +158,9 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
     if (!rules) return;
 
     const url = rules.type === "link" ? rules.url : null;
-    if (!url) {
-      scheduleAi(text, id, forcedType, AI_DELAY_MS);
-      return;
-    }
+    if (!url) return;
 
-    // A link: read the page first, so the AI gets its title and description, then ask.
+    // A link: read the page, so the form (and a later AI fill) gets its title and description.
     setFetching(true);
     void safeAction(() => fetchLinkMetadata(url)).then((result) => {
       if (id !== guessId.current) return;
@@ -176,7 +171,6 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
         pageInfo.current = { title: result.data.title, description: result.data.description };
         setState((previous) => applyGuess(previous, merged));
       }
-      scheduleAi(text, id, forcedType, 0);
     });
   }
 
@@ -268,8 +262,6 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
     });
   }
 
-  const showAiNotice = !aiExhausted && !aiStoppedShown;
-
   return (
     <Dialog
       open={open}
@@ -283,7 +275,8 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
         <DialogHeader>
           <DialogTitle>New item</DialogTitle>
           <DialogDescription>
-            Paste a link or snippet and the rest fills in by itself. Change anything you like.
+            Paste a link or snippet and the basics fill in by themselves. When you are done writing, click Fill
+            with AI for the rest. Change anything you like.
           </DialogDescription>
         </DialogHeader>
 
@@ -308,22 +301,35 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
             />
           </Field>
 
-          {showAiNotice && (
-            <p className="-mt-2 text-[11px] text-muted-foreground">
-              AI may help fill this in, so your pasted text can be sent to an AI service.
-            </p>
-          )}
-
-          {aiExhausted && (
+          {aiExhausted ? (
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs"
+              className="-mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs"
             >
               <p className="max-w-xs text-muted-foreground">
-                You&apos;ve used your free AI fills. Upgrade to keep AI suggestions. Basic suggestions still work.
+                You&apos;ve used your 5 free AI fills. Upgrade for unlimited AI fills. Basic autofill still works.
               </p>
-              <Button type="button" size="sm" variant="outline" disabled>
-                Upgrade · Coming soon
+              <Button type="button" size="sm" disabled>
+                <Sparkles className="size-3.5" />
+                Upgrade to Pro · Coming soon
+              </Button>
+            </div>
+          ) : (
+            <div className="-mt-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="max-w-xs text-[11px] text-muted-foreground">
+                {aiStoppedShown
+                  ? "AI fill is not available for this item. Basic autofill still works."
+                  : "Your text is sent to an AI service only when you click Fill with AI."}
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={aiStoppedShown || aiBusy || fetching || tooLarge || pasted.trim().length < MIN_AI_CHARS}
+                onClick={handleFillWithAi}
+              >
+                <Sparkles className="size-3.5" />
+                {aiBusy ? "Writing suggestions…" : "Fill with AI"}
               </Button>
             </div>
           )}
