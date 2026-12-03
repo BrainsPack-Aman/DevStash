@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
 import ItemCard from "@/components/dashboard/ItemCard";
+import { ItemDrawerProvider } from "@/components/dashboard/ItemDrawer";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import { itemColorVar, itemTintStyle } from "@/lib/item-type-colors";
 import { getItemsByType, getSystemItemTypeBySlug } from "@/lib/db/items";
@@ -62,7 +63,9 @@ export default function ItemsTypePage({ params }: PageProps<"/items/[type]">) {
         </div>
       }
     >
-      <ItemsOfTypeFromParams params={params} />
+      <ItemDrawerProvider>
+        <ItemsOfTypeFromParams params={params} />
+      </ItemDrawerProvider>
     </Suspense>
   );
 }

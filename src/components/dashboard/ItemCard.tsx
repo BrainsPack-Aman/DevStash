@@ -1,5 +1,8 @@
+"use client";
+
 import { Pin, Star } from "lucide-react";
 
+import { useOpenItem } from "@/components/dashboard/ItemDrawer";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import { DASHBOARD_CARD_CLASS } from "@/lib/card-styles";
 import { formatShortDate } from "@/lib/format";
@@ -15,11 +18,23 @@ function getPreview(item: DashboardItem): string | undefined {
 export default function ItemCard({ item, index = 0 }: { item: DashboardItem; index?: number }) {
   const type = item.type;
   const preview = getPreview(item);
+  const openItem = useOpenItem();
 
   return (
     <article
+      role="button"
+      tabIndex={0}
+      aria-label={`Open ${item.title}`}
+      onClick={() => openItem(item.id)}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openItem(item.id);
+        }
+      }}
       style={{ borderLeftColor: type.color, animationDelay: `${index * 60}ms` }}
-      className={`${DASHBOARD_CARD_CLASS} flex flex-col gap-3 border-l-[3px]`}
+      className={`${DASHBOARD_CARD_CLASS} flex cursor-pointer flex-col gap-3 border-l-[3px]`}
     >
       <div className="flex items-center justify-between gap-2">
         <span
