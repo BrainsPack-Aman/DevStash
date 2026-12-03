@@ -41,7 +41,7 @@ async function ItemsOfType({ slug }: { slug: string }) {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {items.map((item, index) => (
             <ItemCard key={item.id} item={item} index={index} />
           ))}
@@ -55,7 +55,7 @@ export default function ItemsTypePage({ params }: PageProps<"/items/[type]">) {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="h-36 animate-pulse rounded-xl border bg-card" />
           ))}

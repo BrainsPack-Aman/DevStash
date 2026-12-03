@@ -95,3 +95,11 @@ Example v4 configuration:
 - No commented-out code unless specified
 - No unused imports or variables
 - Keep functions under 50 lines when possible
+
+## Testing
+
+- Vitest, Node environment; tests sit next to the code as `src/**/*.test.ts`
+- Test server actions, API route handlers and utilities in `src/lib/`
+- Do not unit test components
+- Mock external services (database, email, AI, rate limiting); tests never hit the network
+- Run with `npm test` (once) or `npm run test:watch`

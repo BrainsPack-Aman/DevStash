@@ -1,20 +1,25 @@
-# Current Feature
+# Current Feature: Three-column items list
 
-<!-- feature name and short description -->
+Change the `/items/<slug>` list view from a two-column grid to three columns on larger screens, staying responsive on smaller ones.
 
 ## Status
 
-<!-- Not started | In Progress | Completed -->
-
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Goals and Requirements -->
+- Items grid shows three columns on large screens (`lg` and up)
+- Keeps two columns on medium screens and one column on phones
+- The loading skeleton uses the same column counts, so the layout does not jump
+- No horizontal scrolling and no clipped cards at any width
+- Existing tests, lint and type check still pass
 
 ## Notes
 
-<!-- Any extra notes -->
+- Both grids are in `src/app/items/[type]/page.tsx`: the item list (`grid-cols-1 md:grid-cols-2`) and the Suspense skeleton (same classes, inside `max-w-6xl`)
+- Planned classes: `grid-cols-1 md:grid-cols-2 lg:grid-cols-3`; the dashboard grids already use `xl:grid-cols-3`
+- Check whether the `max-w-6xl` skeleton wrapper and the real list have the same width, and check `ItemCard` at the narrower three-column width (title and tag truncation)
+- Layout-only change, so there is nothing new to unit test
 
 ## History
 

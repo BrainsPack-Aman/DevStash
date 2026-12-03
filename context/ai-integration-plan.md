@@ -700,6 +700,10 @@ generateObject({
 
 ## Implementation Roadmap
 
+### Testing approach
+
+Unit tests use Vitest (Node environment, `src/**/*.test.ts`) and cover server actions, API route handlers and utilities in `src/lib/`. UI components (including `src/components/ai/*`) are not unit tested. Mock the AI SDK so tests never hit the network or cost money.
+
 ### Phase 1: Foundation
 
 1. Install `ai` and `@ai-sdk/openai` packages
@@ -713,7 +717,7 @@ generateObject({
 2. Add "Suggest Tags" button to NewItemDialog (near tag input)
 3. Add "Suggest Tags" button to ItemDrawer edit mode
 4. Show suggested tags as clickable badges
-5. Write unit tests for the server action
+5. Write Vitest unit tests for the server action (`src/actions/ai.test.ts`), mocking `ai`, `auth` and rate limiting; no real OpenAI calls
 
 ### Phase 3: AI Summary
 
@@ -721,7 +725,7 @@ generateObject({
 2. Add "Generate Summary" button near description field in NewItemDialog
 3. Add "Generate Summary" button in ItemDrawer edit mode
 4. Show accept/dismiss UI for generated summary
-5. Write unit tests
+5. Add Vitest unit tests for `generateSummary` to `src/actions/ai.test.ts`
 
 ### Phase 4: Code Explanation (Streaming)
 
@@ -729,14 +733,14 @@ generateObject({
 2. Create `CodeExplanation` client component with `useCompletion`
 3. Add "Explain This Code" button to ItemDrawer for snippets/commands
 4. Render streamed markdown with `react-markdown`
-5. Write unit tests for the API route
+5. Write Vitest unit tests for the API route handler (`route.test.ts`): auth, Pro check, validation. Do not test `CodeExplanation` (components are not unit tested)
 
 ### Phase 5: Prompt Optimizer
 
 1. Create `optimizePrompt` server action
 2. Add "Optimize Prompt" button in ItemDrawer edit mode for prompts
 3. Show original vs. optimized with accept/dismiss
-4. Write unit tests
+4. Add Vitest unit tests for `optimizePrompt` to `src/actions/ai.test.ts`
 
 ### Phase 6: Polish
 
@@ -744,7 +748,7 @@ generateObject({
 2. Ensure all AI buttons disabled/hidden for free tier
 3. Add toast notifications for all AI actions
 4. Test edge cases (empty content, very long content, rate limits)
-5. Run full test suite and build
+5. Run `npm test` and `npm run build`
 
 ---
 
