@@ -1,25 +1,20 @@
-# Current Feature: Three-column items list
+# Current Feature
 
-Change the `/items/<slug>` list view from a two-column grid to three columns on larger screens, staying responsive on smaller ones.
+<!-- feature name and short description -->
 
 ## Status
 
-In Progress
+<!-- Not started | In Progress | Completed -->
+
+Not Started
 
 ## Goals
 
-- Items grid shows three columns on large screens (`lg` and up)
-- Keeps two columns on medium screens and one column on phones
-- The loading skeleton uses the same column counts, so the layout does not jump
-- No horizontal scrolling and no clipped cards at any width
-- Existing tests, lint and type check still pass
+<!-- Goals and Requirements -->
 
 ## Notes
 
-- Both grids are in `src/app/items/[type]/page.tsx`: the item list (`grid-cols-1 md:grid-cols-2`) and the Suspense skeleton (same classes, inside `max-w-6xl`)
-- Planned classes: `grid-cols-1 md:grid-cols-2 lg:grid-cols-3`; the dashboard grids already use `xl:grid-cols-3`
-- Check whether the `max-w-6xl` skeleton wrapper and the real list have the same width, and check `ItemCard` at the narrower three-column width (title and tag truncation)
-- Layout-only change, so there is nothing new to unit test
+<!-- Any extra notes -->
 
 ## History
 
@@ -55,3 +50,4 @@ In Progress
 - **Rate limit counts failed sign-ins only (fix):** The sign-in limit (5 per 15 minutes per IP and email) used to count every submit, so testing with a correct password could lock a user out. Each attempt is still counted before the password is checked (so the limit stays atomic), but a correct password now clears that email's counter through the new `resetActionRateLimit` in `src/lib/rate-limit.ts` (Upstash `resetUsedTokens`; it never throws, so a failed reset cannot break a sign-in), called from `signInWithCredentials` in `src/actions/auth.ts` after a successful sign-in and also when the password was right but the email is not verified yet. Wrong passwords still count. A Playwright run against the dev server showed that two different emails from one browser and IP are counted separately (A limited on the 6th attempt, B unaffected), so the earlier report of one user limiting another was not a sign-in bug: register, forgot password and reset password are keyed by IP only and are shared by everyone on one IP. Unit tested (258 tests in total). Open follow-ups: not tried against Upstash or in a browser after this change, the local and production env files share one Upstash database (a separate development database would keep test counters out of production), and register and forgot password are still counted per IP only.
 - **GitHub account linking and robust sign-out (fix):** Signing in with GitHub from a browser whose GitHub account (Amankumar004, amansaini21892@gmail.com) matched an existing email+password user failed with `OAuthAccountNotLinked`, and since sign-in never cleared the old session cookie the browser stayed signed in as the previous user, which showed a different gmail and username. Now the GitHub provider has `allowDangerousEmailAccountLinking` (`src/auth.config.ts`), so a GitHub sign-in links to the existing account with the same email (one account, both sign-in methods; the account's own name and email stay), and a `signIn` callback in `src/auth.ts` (`canSignInWithGitHub` in `src/lib/github-link.ts`) refuses it with the existing "account already exists" message when that account has a password but never verified its email, since anyone could have pre-registered a stranger's address. The `linkAccount` event copies the GitHub avatar when the user has no picture (`setUserImageIfMissing` in `src/lib/db/users.ts`; it shows from the next sign-in). `signInWithGitHub` first expires the session cookie (`clearSessionCookies`), so an old session cannot mask a failed GitHub sign-in or get a GitHub account linked to the wrong user. Sign-out and account deletion go through `signOutAndClearCookies` (`src/lib/sign-out.ts`): `signOut({ redirect: false })`, then `clearAuthCookies` (`src/lib/auth-cookies.ts`) expires every Auth.js cookie (session and its chunks, csrf, callback-url, state, PKCE, nonce, with `__Secure-` and `__Host-` variants and the old `next-auth.` names) and `devstash-pending-email`, leaving theme and sidebar cookies, then redirects to `/sign-in`. Unit tested (285 tests in total), and sign-out was tried in a browser: the four auth cookies were gone and the page landed on `/sign-in`. Open follow-ups: the GitHub sign-in and linking were not tried with a real GitHub login, a GitHub-only account's name and email are not synced after later GitHub profile changes, and the JWT of the linking sign-in still has the old picture (none) until the next sign-in.
 - **Items list view:** `/items/<slug>` (for example `/items/snippets`) now lists the items of one system item type, newest first, as a two-column grid of the existing `ItemCard`s from `src/app/items/[type]/page.tsx`, with the type's icon, name and count in the header, a skeleton while loading, a centered empty state ("No notes yet") and the themed 404 page for an unknown slug. `src/lib/db/items.ts` gained `getItemsByType` and `getSystemItemTypeBySlug`, `src/app/items/layout.tsx` wraps the page in the shared `AppShell`, and the proxy now also matches `/items/:path*`. In the sidebar, a new Dashboard link sits above the types, type names are medium weight, and the current page is highlighted (`usePathname`). The sidebar's collapse button moved out of the sidebar to a round arrow on the divider between the sidebar and the main area (`DashboardShell.tsx`). Added the research docs `docs/item-types.md` and `docs/item-crud-architecture.md` (the design for item create, update and delete) and the spec `context/features/item-list-view-spec.md`. No migration. Type check, lint and the 285 existing tests pass, and the page, empty state, 404, redirect when signed out and the arrow toggle were tried in a browser. Open follow-ups: the list still shows the demo user's items whoever is signed in (as the dashboard does), the new query and page have no unit tests, and item create, edit and delete and the item drawer are not built yet.
+- **Three-column items list:** The `/items/<slug>` grid in `src/app/items/[type]/page.tsx` now has one column on phones, two from `md` and three from `lg` (`grid-cols-1 md:grid-cols-2 lg:grid-cols-3`), and the loading skeleton uses the same classes inside the same `max-w-6xl` wrapper so the layout does not jump. `ItemCard` already truncates titles and the code preview and clamps descriptions, so it fits the narrower cards. Also: Vitest was already set up; its tests fail when run from Git Bash because the lowercase drive path loads two copies of Vitest, so `npm test` must run from PowerShell (now noted in `CLAUDE.md`). `context/coding-standards.md` gained a Testing section (Vitest, server actions, API routes and utilities only, no component tests, mock external services) and `context/ai-integration-plan.md` a testing approach with Vitest steps per phase. Type check, lint and the 285 tests pass. Open follow-up: not looked at in a browser at each width.
