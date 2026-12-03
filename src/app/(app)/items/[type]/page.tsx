@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
+import { CreatedItemCards } from "@/components/dashboard/CreatedItemCards";
 import ItemCard from "@/components/dashboard/ItemCard";
 import { ItemDrawerProvider } from "@/components/dashboard/ItemDrawer";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
@@ -43,6 +44,7 @@ async function ItemsOfType({ slug }: { slug: string }) {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+          <CreatedItemCards existingIds={items.map((item) => item.id)} typeName={type.name} />
           {items.map((item, index) => (
             <ItemCard key={item.id} item={item} index={index} />
           ))}

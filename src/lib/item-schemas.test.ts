@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseTags, updateItemSchema } from "@/lib/item-schemas";
+import { createItemSchema, parseTags, updateItemSchema } from "@/lib/item-schemas";
 
 const base = { title: "Hook", description: null, content: null, url: null, language: null, tags: [] };
 
@@ -37,5 +37,33 @@ describe("parseTags", () => {
   it("splits on commas, trims and skips empty entries", () => {
     expect(parseTags(" react, hooks ,, ")).toEqual(["react", "hooks"]);
     expect(parseTags("")).toEqual([]);
+  });
+});
+
+describe("createItemSchema", () => {
+  const input = { type: "snippet" as const, title: " Hook ", description: "", content: "x", language: "ts", url: "", tags: ["a"] };
+
+  it("outputs only the item columns and the type's slug, never the form's type", () => {
+    const parsed = createItemSchema.parse(input);
+    expect(Object.keys(parsed).sort()).toEqual(
+      ["contentType", "content", "description", "language", "slug", "tags", "title", "url"].sort(),
+    );
+    expect(parsed).toMatchObject({ slug: "snippets", contentType: "TEXT", title: "Hook", language: "ts", url: null });
+  });
+
+  it("drops fields the type does not use", () => {
+    expect(createItemSchema.parse({ ...input, type: "note", url: "https://example.com" })).toMatchObject({
+      language: null,
+      url: null,
+    });
+    expect(createItemSchema.parse({ ...input, type: "link", url: "https://example.com" })).toMatchObject({
+      contentType: "URL",
+      content: null,
+      language: null,
+    });
+  });
+
+  it("requires a URL for a link", () => {
+    expect(createItemSchema.safeParse({ ...input, type: "link", url: "" }).success).toBe(false);
   });
 });

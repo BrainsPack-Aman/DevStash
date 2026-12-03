@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { deleteItem, updateItem } from "@/actions/items";
+import { createItem, deleteItem, updateItem } from "@/actions/items";
 import { auth } from "@/auth";
-import { deleteItem as deleteItemInDb, updateItem as updateItemInDb } from "@/lib/db/items";
+import {
+  createItem as createItemInDb,
+  deleteItem as deleteItemInDb,
+  updateItem as updateItemInDb,
+} from "@/lib/db/items";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
-vi.mock("@/lib/db/items", () => ({ updateItem: vi.fn(), deleteItem: vi.fn() }));
+vi.mock("@/lib/db/items", () => ({ createItem: vi.fn(), updateItem: vi.fn(), deleteItem: vi.fn() }));
 
 const payload = { title: " Hook ", description: "d", content: "c", url: null, language: "ts", tags: ["a"] };
 
@@ -80,5 +84,60 @@ describe("deleteItem", () => {
       success: false,
       error: "Something went wrong. Please try again.",
     });
+  });
+});
+
+describe("createItem", () => {
+  const newItem = { type: "snippet" as const, title: " Hook ", description: "d", content: "c", language: "ts", url: null, tags: ["a"] };
+
+  it("refuses when signed out", async () => {
+    vi.mocked(auth).mockResolvedValue(null as never);
+    expect((await createItem(newItem)).success).toBe(false);
+    expect(createItemInDb).not.toHaveBeenCalled();
+  });
+
+  it("returns field errors for a link without a URL", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    const result = await createItem({ ...newItem, type: "link", url: "" });
+    expect(result).toMatchObject({ success: false, fieldErrors: { url: "URL is required." } });
+    expect(createItemInDb).not.toHaveBeenCalled();
+  });
+
+  it("creates with the session user and only the fields of the type", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    const item = { id: "i1" } as never;
+    vi.mocked(createItemInDb).mockResolvedValue(item);
+
+    const result = await createItem({ ...newItem, type: "prompt", url: "https://example.com" });
+
+    expect(result).toEqual({ success: true, data: item });
+    expect(createItemInDb).toHaveBeenCalledWith(
+      "u1",
+      expect.objectContaining({ slug: "prompts", contentType: "TEXT", title: "Hook", language: null, url: null }),
+    );
+  });
+
+  it("stores a link as a URL item without content", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(createItemInDb).mockResolvedValue({ id: "i1" } as never);
+
+    await createItem({ ...newItem, type: "link", url: "https://example.com" });
+
+    expect(createItemInDb).toHaveBeenCalledWith(
+      "u1",
+      expect.objectContaining({ slug: "links", contentType: "URL", url: "https://example.com", content: null }),
+    );
+  });
+
+  it("reports a missing item type", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(createItemInDb).mockResolvedValue(null);
+    expect(await createItem(newItem)).toMatchObject({ success: false });
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(createItemInDb).mockRejectedValue(new Error("boom"));
+    expect(await createItem(newItem)).toMatchObject({ success: false, error: "Something went wrong. Please try again." });
   });
 });

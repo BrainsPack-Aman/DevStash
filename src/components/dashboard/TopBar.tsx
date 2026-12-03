@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { FolderPlus, Menu, Plus, Search } from "lucide-react";
 
 import Logo from "@/components/dashboard/Logo";
+import NewItemDialog from "@/components/dashboard/NewItemDialog";
 import ThemeSelector from "@/components/dashboard/ThemeSelector";
 import ThemeToggle from "@/components/dashboard/ThemeToggle";
 import { Button } from "@/components/ui/button";
@@ -22,6 +24,8 @@ function SearchField({ className = "" }: { className?: string }) {
 }
 
 export default function TopBar({ onOpenMobileSidebar }: TopBarProps) {
+  const [newItemOpen, setNewItemOpen] = useState(false);
+
   return (
     <header className="border-b bg-header-surface px-4 md:px-6">
       <div className="flex h-16 items-center gap-2 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-4">
@@ -39,10 +43,10 @@ export default function TopBar({ onOpenMobileSidebar }: TopBarProps) {
             <FolderPlus />
             New collection
           </Button>
-          <Button size="icon" aria-label="New item" className="lg:hidden">
+          <Button size="icon" aria-label="New item" className="lg:hidden" onClick={() => setNewItemOpen(true)}>
             <Plus />
           </Button>
-          <Button className="hidden lg:inline-flex">
+          <Button className="hidden lg:inline-flex" onClick={() => setNewItemOpen(true)}>
             <Plus />
             New item
           </Button>
@@ -61,6 +65,8 @@ export default function TopBar({ onOpenMobileSidebar }: TopBarProps) {
       <div className="pb-3 md:hidden">
         <SearchField />
       </div>
+
+      <NewItemDialog open={newItemOpen} onOpenChange={setNewItemOpen} />
     </header>
   );
 }
