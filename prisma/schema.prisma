@@ -37,15 +37,40 @@ model User {
   stripeCustomerId     String? @unique
   stripeSubscriptionId String? @unique
 
+  // AI fill in the New item form: how many items were created with it. Free users get a few
+  // (see src/lib/ai-credits.ts); isPro users are not limited.
+  aiCreditsUsed Int @default(0)
+
   accounts    Account[]
   sessions    Session[]
   items       Item[]
   itemTypes   ItemType[]
   collections Collection[]
   tags        Tag[]
+  aiDrafts    AiDraft[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/// One New item dialog that received AI suggestions. It becomes a credit only when an item is
+/// created from it (itemId is then set); until then it counts as an open draft for a day, so
+/// opening dialogs without creating cannot give unlimited AI calls.
+model AiDraft {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// AI calls made for this draft (capped, see MAX_CALLS_PER_DRAFT).
+  calls Int @default(0)
+
+  /// The item created from this draft; null while it is open. A plain id, not a relation, so
+  /// deleting the item never gives the credit back.
+  itemId String? @unique
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
 model Account {

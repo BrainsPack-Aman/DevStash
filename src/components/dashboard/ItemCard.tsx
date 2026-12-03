@@ -12,7 +12,8 @@ import type { DashboardItem } from "@/types/dashboard";
 
 function getPreview(item: DashboardItem): string | undefined {
   if (item.contentType === "URL") return item.url ?? undefined;
-  if (item.language) return item.content?.split("\n")[0];
+  // The first line with something on it: content pasted with blank lines on top still previews.
+  if (item.language) return item.content?.split("\n").find((line) => line.trim());
   return undefined;
 }
 

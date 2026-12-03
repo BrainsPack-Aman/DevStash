@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createItemSchema, parseTags, updateItemSchema } from "@/lib/item-schemas";
+import { createItemSchema, parseTags, tidyContent, updateItemSchema } from "@/lib/item-schemas";
 
 const base = { title: "Hook", description: null, content: null, url: null, language: null, tags: [] };
 
@@ -65,5 +65,30 @@ describe("createItemSchema", () => {
 
   it("requires a URL for a link", () => {
     expect(createItemSchema.safeParse({ ...input, type: "link", url: "" }).success).toBe(false);
+  });
+});
+
+describe("tidyContent", () => {
+  it("removes blank lines at the start and whitespace at the end, keeping the first line's indentation", () => {
+    expect(tidyContent("\n\nimport x from 'x';\n\nx();\n\n")).toBe("import x from 'x';\n\nx();");
+    expect(tidyContent("  \r\n\t\r\n  indented();\n")).toBe("  indented();");
+  });
+
+  it("returns null when nothing is left", () => {
+    expect(tidyContent("")).toBeNull();
+    expect(tidyContent(" \n \n")).toBeNull();
+    expect(tidyContent(null)).toBeNull();
+    expect(tidyContent(undefined)).toBeNull();
+  });
+});
+
+describe("createItemSchema content", () => {
+  it("stores pasted content without the blank lines around it", () => {
+    const parsed = createItemSchema.parse({
+      type: "snippet",
+      title: "t",
+      content: "\nimport jwt from 'jsonwebtoken';\n\nexport const a = 1;\n",
+    });
+    expect(parsed.content).toBe("import jwt from 'jsonwebtoken';\n\nexport const a = 1;");
   });
 });

@@ -1,20 +1,47 @@
-# Current Feature
+# Current Feature: Smart Fill v2 (harden, sharper rules, Groq AI with 5 free creations)
 
-<!-- feature name and short description -->
+The user pastes a link or snippet into the New item dialog and the form fills in the type, title, description, language and tags by itself. Phase 1 (rules and link metadata) is built on this branch; a stress run of 34 inputs found 13 problems, so this round fixes them and adds Groq AI fill for new users, with the rules as the fallback.
 
 ## Status
 
-<!-- Not started | In Progress | Completed -->
-
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Goals and Requirements -->
+- **Harden (Part A):**
+  - Size limits in the Zod schemas: content 150k characters, title 200, description 1000, up to 20 tags of 40 characters; the dialog and edit form check the size before calling the server
+  - A shared `safeAction` wrapper (`src/lib/safe-action.ts`) turns any thrown error, including the 1 MB body limit, into `{ success: false, error }`; the create dialog, edit form and delete dialog use it, so an oversized paste shows an inline error and a toast instead of crashing the page
+  - `guessItem` analyses only the first 20k characters, and the SQL patterns are linear (100k characters of repeated `SELECT` must not freeze the page)
+- **Rule engine v2 (Part B)**, each fix traced to a failure from the stress run:
+  - Commands need evidence beyond the tool name (a known subcommand, a flag, a path or a pipe); `git is a version control system` and `docker is great…` are notes; `> quoted text` and `$ 5 each` are notes
+  - Prompts: weak verbs (`list`, `review`, `describe`, `improve`) need an object and no colon or "of" right after; an instruction followed by code is a prompt
+  - Code detection also counts HTML tags, Python signals and the share of code-shaped lines, so one-line HTML and Python without `def` are snippets; a shebang makes a bash snippet, and a block of more than 6 command lines is a bash snippet; titles skip the shebang line
+  - `normalizeUrl` strips wrapping `<>`, quotes and trailing punctuation and accepts markdown links
+  - `guessItem(text, forcedType?)` follows a type the user picked by hand; the guess carries `confidence: "high" | "low"`
+  - A table-driven regression corpus of about 80 inputs, including every case from the stress run
+- **Groq AI (Part C):**
+  - `src/lib/ai/groq.ts`: plain `fetch` to `https://api.groq.com/openai/v1/chat/completions`, default model `openai/gpt-oss-20b` (override with `GROQ_MODEL`), strict JSON-schema output, 8 s timeout; it never throws and returns `unavailable`, `rate-limited` or `failed`; replies are validated with Zod and clamped
+  - `src/lib/ai/suggest.ts`: system prompt with the five types and the failure cases as examples; pasted text is data, cut to 6,000 characters; links send only the URL and the page title and description; nothing about the user is sent
+  - Credits: `User.aiCreditsUsed` and an `AiDraft` model (one migration, development branch only); `src/lib/ai-credits.ts` with `FREE_AI_CREDITS = 5` and `canStartDraft`; paid users (`User.isPro`) are not limited
+  - `suggestItemDetails` server action: session, rate limit (`aiSuggest`, 10 per minute per user), draft reuse up to 3 calls, `no-credits` reason; a failed or unavailable AI call never costs a credit
+  - `createItem(data, draftId?)` charges exactly one credit for the user's unused draft, in the same transaction
+- **Dialog (Part D):**
+  - Rules fill instantly; about 600 ms later the AI replaces fields that still hold a guess and never anything the user typed
+  - On `no-credits`: a banner ("You've used your free AI fills. Upgrade to keep AI suggestions. Basic suggestions still work.") with a disabled "Coming soon" upgrade button, and the dialog stops calling the AI for the page session; the credit count is never shown
+  - A "Suggested by AI" label next to the sparkle on AI-filled fields
+- Unit tests for the schemas, `safeAction`, the rule engine corpus (with a performance test), `askGroq` (success, 401, 429, 500, timeout, invalid JSON), credits, `suggestItemDetails` and the credit charge in `createItem`
+- Browser run: the 34 stress cases all behave, the 1.8 MB paste shows an error instead of crashing, and the AI credits flow works up to the sixth paste
 
 ## Notes
 
-<!-- Any extra notes -->
+- Plan: `C:\Users\amank\.claude\plans\right-now-our-selling-async-koala-of-6d541d00-64e8-4266-aee6-c075bb124ddf.md`
+- The Groq key goes in the local `.env` as `GROQ_API_KEY` (git-ignored) and in the hosting provider's environment settings; `.env.example` gets an empty placeholder only. It is read on the server only.
+- Groq's free-tier limits are per organisation and per model, so one key is shared by all users: on a 429 the form falls back to the rules and no credit is charged. Check Groq's free-plan terms and limits for `gpt-oss-20b` before launching to real users.
+- Groq retires models (the Llama 3.1 8B and 3.3 70B models were scheduled to shut down on 16 Aug 2026), which is why the model name is configurable.
+- Pasted text is sent to Groq for AI fill; the dialog says so next to the AI marker.
+- There is no billing yet: `User.isPro` means "paid" and the upgrade button is a disabled "Coming soon". The plan page that shows the credit count comes later.
+- The migration runs on the development branch only (`npm run db:migrate`); never touch production.
+- Reuse: `applyGuess`, `clearGuesses`, `applyLinkMetadata`, `fetchLinkMetadata`, `checkActionRateLimit`, `ITEM_TOASTER_ID`, `getFieldErrors`, the Dialog and Input components
 
 ## History
 

@@ -8,11 +8,12 @@ import "dotenv/config";
 
 import { compare } from "bcryptjs";
 
-import { DEMO_USER, SEED_COLLECTIONS } from "../prisma/seed-data";
+import { DEMO_PRO_USER, DEMO_USER, SEED_COLLECTIONS } from "../prisma/seed-data";
 import { prisma } from "../src/lib/prisma";
 
 const EXPECTED_TABLES = [
   "Account",
+  "AiDraft",
   "Collection",
   "Item",
   "ItemCollection",
@@ -82,6 +83,7 @@ async function checkRowCounts(): Promise<void> {
     ItemCollection: await prisma.itemCollection.count(),
     Tag: await prisma.tag.count(),
     ItemTag: await prisma.itemTag.count(),
+    AiDraft: await prisma.aiDraft.count(),
   };
   check("typed Prisma client can query every model", true);
   for (const [name, count] of Object.entries(counts)) console.log(`      ${name.padEnd(18)} ${count}`);
@@ -123,6 +125,19 @@ async function checkDemoUser(user: DemoUser): Promise<void> {
   const hash = user.hashedPassword;
   const isTwelveRounds = hash !== null && hash.startsWith("$2") && hash.split("$")[2] === "12";
   check("password is a bcrypt hash (12 rounds) that matches the demo password", isTwelveRounds && (await compare(DEMO_USER.password, hash)));
+}
+
+async function checkProUser(): Promise<void> {
+  const user = await prisma.user.findUnique({
+    where: { email: DEMO_PRO_USER.email },
+    select: { name: true, isPro: true, emailVerified: true, hashedPassword: true },
+  });
+  check(`pro demo user ${DEMO_PRO_USER.email} exists`, user !== null, user ? "" : "run npm run db:seed");
+  if (!user) return;
+
+  check("pro demo user is on the Pro plan", user.isPro === true && user.name === DEMO_PRO_USER.name, `${user.name}, isPro=${user.isPro}`);
+  check("pro demo user email is verified", user.emailVerified !== null);
+  check("pro demo user password matches the demo password", user.hashedPassword !== null && (await compare(DEMO_PRO_USER.password, user.hashedPassword)));
 }
 
 function checkDemoCollections(user: DemoUser): void {
@@ -181,6 +196,7 @@ async function checkAndShowDemoData(): Promise<void> {
   if (!user) return;
 
   await checkDemoUser(user);
+  await checkProUser();
   checkDemoCollections(user);
   checkDemoItems(user);
   printDemoData(user);

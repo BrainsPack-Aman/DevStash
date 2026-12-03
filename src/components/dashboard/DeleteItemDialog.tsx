@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { safeAction } from "@/lib/safe-action";
 import { ITEM_TOASTER_ID } from "@/lib/toaster";
 
 interface DeleteItemDialogProps {
@@ -30,7 +31,7 @@ export default function DeleteItemDialog({ itemId, title, onDeleted }: DeleteIte
 
   function confirmDelete() {
     startTransition(async () => {
-      const result = await deleteItem(itemId);
+      const result = await safeAction(() => deleteItem(itemId));
 
       if (!result.success) {
         toast.error(result.error, { toasterId: ITEM_TOASTER_ID });

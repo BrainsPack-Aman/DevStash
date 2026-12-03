@@ -37,6 +37,25 @@ export const DEMO_USER = {
   isPro: false,
 } as const;
 
+/** A Pro account for trying what paid users get (unlimited AI fill). It has no sample data of its own. */
+export const DEMO_PRO_USER = {
+  email: "demo-pro@devstash.io",
+  name: "Demo Pro User",
+  // Development and demo use only. Never seed this into production.
+  password: "12345678",
+  isPro: true,
+} as const;
+
+export interface DemoAccount {
+  email: string;
+  name: string;
+  password: string;
+  isPro: boolean;
+}
+
+/** Every account the seed creates; only the first one gets the sample collections and items. */
+export const DEMO_ACCOUNTS: readonly DemoAccount[] = [DEMO_USER, DEMO_PRO_USER];
+
 export { BCRYPT_ROUNDS } from "../src/lib/password";
 
 export const SYSTEM_ITEM_TYPES: SystemItemType[] = [

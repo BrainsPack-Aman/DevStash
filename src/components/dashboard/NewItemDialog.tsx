@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
-import { createItem } from "@/actions/items";
+import { createItem, fetchLinkMetadata, suggestItemDetails } from "@/actions/items";
 import { useAddCreatedItem } from "@/components/dashboard/CreatedItems";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,12 +18,38 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { NEW_ITEM_TYPES, parseTags, type NewItemTypeValue } from "@/lib/item-schemas";
+import {
+  applyGuess,
+  applyLinkMetadata,
+  clearGuesses,
+  EMPTY_SMART_VALUES,
+  guessItem,
+  mergeSuggestion,
+  normalizeUrl,
+  type ItemGuess,
+  type SmartSource,
+  type SmartState,
+  type SmartValues,
+} from "@/lib/item-guess";
+import { isAiExhausted, markAiExhausted } from "@/lib/ai-session";
+import { ITEM_LIMITS, NEW_ITEM_TYPES, parseTags, type NewItemTypeValue } from "@/lib/item-schemas";
+import { safeAction } from "@/lib/safe-action";
 import { ITEM_TOASTER_ID } from "@/lib/toaster";
 import type { FieldErrors } from "@/types/auth";
 
 const textareaClass =
   "w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
+
+/** Wait this long after typing stops before guessing; a paste guesses at once. */
+const GUESS_DELAY_MS = 300;
+/** The AI is asked this long after the rules have filled the form, so a quick edit costs nothing. */
+const AI_DELAY_MS = 600;
+/** Shorter text is not worth an AI call. */
+const MIN_AI_CHARS = 8;
+
+const EMPTY_STATE: SmartState = { values: EMPTY_SMART_VALUES, sources: {} };
+
+const TOO_LARGE_ERROR = `That is too large to save. The limit is ${ITEM_LIMITS.content.toLocaleString("en-US")} characters.`;
 
 interface NewItemDialogProps {
   open: boolean;
@@ -32,41 +59,199 @@ interface NewItemDialogProps {
 export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps) {
   const router = useRouter();
   const addCreatedItem = useAddCreatedItem();
-  const [type, setType] = useState<NewItemTypeValue>("snippet");
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [content, setContent] = useState("");
-  const [language, setLanguage] = useState("");
-  const [url, setUrl] = useState("");
-  const [tags, setTags] = useState("");
+  const [pasted, setPasted] = useState("");
+  const [state, setState] = useState<SmartState>(EMPTY_STATE);
+  const [fetching, setFetching] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiExhausted, setAiExhausted] = useState(isAiExhausted);
+  // The AI cannot help in this dialog (not set up, or this item used its calls). The state is for the
+  // screen; the ref below is what the timers check, since they must not read a stale value.
+  const [aiStoppedShown, setAiStoppedShown] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, startTransition] = useTransition();
 
-  const config = NEW_ITEM_TYPES.find((option) => option.value === type)!;
+  const guessTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const aiTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Counts guesses, so an answer that arrives after the text changed is dropped.
+  const guessId = useRef(0);
+  const justPasted = useRef(false);
+  // The AI draft of this dialog: sent with Create so the item uses up a free credit.
+  const draftId = useRef<string | null>(null);
+  // Set when the AI cannot help in this dialog (not set up, or this item used its calls).
+  const aiStopped = useRef(false);
+  const rulesGuess = useRef<ItemGuess | null>(null);
+  const pageInfo = useRef<{ title: string | null; description: string | null } | null>(null);
+  const latest = useRef(state);
+  useEffect(() => {
+    latest.current = state;
+  });
+
+  const { values, sources } = state;
+  const config = NEW_ITEM_TYPES.find((option) => option.value === values.type)!;
+  const hasGuesses = Object.values(sources).some((source) => source === "guess" || source === "ai");
+  const tooLarge = pasted.length > ITEM_LIMITS.content;
+  const sourceOf = (field: keyof SmartValues): SmartSource | undefined => sources[field];
+  const pasteError = tooLarge ? TOO_LARGE_ERROR : values.type === "link" ? errors.url : errors.content;
+
+  useEffect(
+    () => () => {
+      if (guessTimer.current) clearTimeout(guessTimer.current);
+      if (aiTimer.current) clearTimeout(aiTimer.current);
+    },
+    [],
+  );
+
+  function clearTimers() {
+    if (guessTimer.current) clearTimeout(guessTimer.current);
+    if (aiTimer.current) clearTimeout(aiTimer.current);
+  }
+
+  async function runAi(text: string, id: number, forcedType: NewItemTypeValue | undefined) {
+    if (aiStopped.current || isAiExhausted() || text.trim().length < MIN_AI_CHARS) return;
+
+    setAiBusy(true);
+    const result = await safeAction(() =>
+      suggestItemDetails({
+        draftId: draftId.current ?? undefined,
+        text,
+        forcedType,
+        linkMetadata: pageInfo.current ?? undefined,
+      }),
+    );
+    if (id !== guessId.current) return;
+    setAiBusy(false);
+
+    if (!result.success) {
+      const reason = "reason" in result ? result.reason : "failed";
+      if (reason === "no-credits") {
+        markAiExhausted();
+        setAiExhausted(true);
+      } else if (reason === "unavailable" || reason === "draft-limit" || reason === "unauthorized") {
+        aiStopped.current = true;
+        setAiStoppedShown(true);
+      }
+      // Rate limits and failures are silent: the rules' guess is already in the form.
+      return;
+    }
+
+    draftId.current = result.data.draftId;
+    const merged = mergeSuggestion(rulesGuess.current, result.data.suggestion);
+    setState((previous) => applyGuess(previous, merged, "ai"));
+  }
+
+  function scheduleAi(text: string, id: number, forcedType: NewItemTypeValue | undefined, delay: number) {
+    if (aiTimer.current) clearTimeout(aiTimer.current);
+    aiTimer.current = setTimeout(() => void runAi(text, id, forcedType), delay);
+  }
+
+  function runGuess(text: string, forced?: NewItemTypeValue) {
+    const id = ++guessId.current;
+    if (aiTimer.current) clearTimeout(aiTimer.current);
+
+    const typed = latest.current;
+    const forcedType = forced ?? (typed.sources.type === "user" ? typed.values.type : undefined);
+    const rules = text.length > ITEM_LIMITS.content ? null : guessItem(text, forcedType);
+
+    rulesGuess.current = rules;
+    pageInfo.current = null;
+    setState((previous) => applyGuess(previous, rules));
+    setFetching(false);
+    setAiBusy(false);
+    if (!rules) return;
+
+    const url = rules.type === "link" ? rules.url : null;
+    if (!url) {
+      scheduleAi(text, id, forcedType, AI_DELAY_MS);
+      return;
+    }
+
+    // A link: read the page first, so the AI gets its title and description, then ask.
+    setFetching(true);
+    void safeAction(() => fetchLinkMetadata(url)).then((result) => {
+      if (id !== guessId.current) return;
+      setFetching(false);
+      if (result.success) {
+        const merged = applyLinkMetadata(rules, result.data);
+        rulesGuess.current = merged;
+        pageInfo.current = { title: result.data.title, description: result.data.description };
+        setState((previous) => applyGuess(previous, merged));
+      }
+      scheduleAi(text, id, forcedType, 0);
+    });
+  }
+
+  function handlePasteChange(text: string) {
+    setPasted(text);
+    setErrors({});
+    if (guessTimer.current) clearTimeout(guessTimer.current);
+
+    const delay = justPasted.current ? 0 : GUESS_DELAY_MS;
+    justPasted.current = false;
+    guessTimer.current = setTimeout(() => runGuess(text), delay);
+  }
+
+  function setField(field: "title" | "description" | "language" | "tags", value: string) {
+    setState((previous) => {
+      const sources = { ...previous.sources };
+      // Typing locks a field against later guesses; emptying it hands it back to them.
+      if (value) {
+        sources[field] = "user";
+      } else {
+        delete sources[field];
+      }
+      return { values: { ...previous.values, [field]: value }, sources };
+    });
+  }
+
+  function chooseType(type: NewItemTypeValue) {
+    setState((previous) => ({
+      values: { ...previous.values, type },
+      sources: { ...previous.sources, type: "user" },
+    }));
+    setErrors({});
+    // The other fields follow the chosen type.
+    if (pasted.trim()) {
+      if (guessTimer.current) clearTimeout(guessTimer.current);
+      runGuess(pasted, type);
+    }
+  }
 
   function reset() {
-    setType("snippet");
-    setTitle("");
-    setDescription("");
-    setContent("");
-    setLanguage("");
-    setUrl("");
-    setTags("");
+    clearTimers();
+    guessId.current++;
+    draftId.current = null;
+    aiStopped.current = false;
+    setAiStoppedShown(false);
+    rulesGuess.current = null;
+    pageInfo.current = null;
+    setPasted("");
+    setState(EMPTY_STATE);
+    setFetching(false);
+    setAiBusy(false);
     setErrors({});
   }
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (tooLarge) return;
+    const isLink = values.type === "link";
+
     startTransition(async () => {
-      const result = await createItem({
-        type,
-        title,
-        description,
-        content,
-        language,
-        url,
-        tags: parseTags(tags),
-      });
+      const result = await safeAction(() =>
+        createItem(
+          {
+            type: values.type,
+            title: values.title,
+            description: values.description,
+            content: isLink ? "" : pasted,
+            language: values.language,
+            // A bare domain was shown as a link, so send it with https:// as the guess did.
+            url: isLink ? (normalizeUrl(pasted) ?? pasted.trim()) : "",
+            tags: parseTags(values.tags),
+          },
+          draftId.current ?? undefined,
+        ),
+      );
 
       if (!result.success) {
         setErrors(result.fieldErrors ?? {});
@@ -83,6 +268,8 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
     });
   }
 
+  const showAiNotice = !aiExhausted && !aiStoppedShown;
+
   return (
     <Dialog
       open={open}
@@ -95,80 +282,131 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
       <DialogContent>
         <DialogHeader>
           <DialogTitle>New item</DialogTitle>
-          <DialogDescription>Pick a type and fill in the details.</DialogDescription>
+          <DialogDescription>
+            Paste a link or snippet and the rest fills in by itself. Change anything you like.
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={submit} className="grid gap-4">
-          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Item type">
-            {NEW_ITEM_TYPES.map((option) => (
-              <Button
-                key={option.value}
-                type="button"
-                size="sm"
-                variant={option.value === type ? "default" : "outline"}
-                role="radio"
-                aria-checked={option.value === type}
-                onClick={() => {
-                  setType(option.value);
-                  setErrors({});
-                }}
-              >
-                {option.label}
-              </Button>
-            ))}
-          </div>
-
-          <Field label="Title" htmlFor="new-item-title" error={errors.title}>
-            <Input id="new-item-title" value={title} onChange={(e) => setTitle(e.target.value)} required autoFocus />
+          <Field
+            label="Paste a link or snippet"
+            htmlFor="new-item-paste"
+            error={pasteError}
+            hint={fetching ? "Reading the page…" : aiBusy ? "Writing suggestions…" : undefined}
+          >
+            <textarea
+              id="new-item-paste"
+              rows={6}
+              autoFocus
+              className={`${textareaClass} font-mono text-xs`}
+              value={pasted}
+              placeholder="https://… or code, a command, a prompt or a note"
+              onPaste={() => {
+                justPasted.current = true;
+              }}
+              onChange={(event) => handlePasteChange(event.target.value)}
+            />
           </Field>
 
-          <Field label="Description" htmlFor="new-item-description" error={errors.description}>
+          {showAiNotice && (
+            <p className="-mt-2 text-[11px] text-muted-foreground">
+              AI may help fill this in, so your pasted text can be sent to an AI service.
+            </p>
+          )}
+
+          {aiExhausted && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs"
+            >
+              <p className="max-w-xs text-muted-foreground">
+                You&apos;ve used your free AI fills. Upgrade to keep AI suggestions. Basic suggestions still work.
+              </p>
+              <Button type="button" size="sm" variant="outline" disabled>
+                Upgrade · Coming soon
+              </Button>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <p className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Type
+              <Mark source={sourceOf("type")} />
+            </p>
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Item type">
+              {NEW_ITEM_TYPES.map((option) => (
+                <Button
+                  key={option.value}
+                  type="button"
+                  size="sm"
+                  variant={option.value === values.type ? "default" : "outline"}
+                  role="radio"
+                  aria-checked={option.value === values.type}
+                  onClick={() => chooseType(option.value)}
+                >
+                  {option.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <Field label="Title" htmlFor="new-item-title" error={errors.title} source={sourceOf("title")}>
+            <Input
+              id="new-item-title"
+              value={values.title}
+              onChange={(e) => setField("title", e.target.value)}
+              required
+            />
+          </Field>
+
+          <Field
+            label="Description"
+            htmlFor="new-item-description"
+            error={errors.description}
+            source={sourceOf("description")}
+          >
             <textarea
               id="new-item-description"
               rows={2}
               className={textareaClass}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              value={values.description}
+              onChange={(e) => setField("description", e.target.value)}
             />
           </Field>
 
-          {config.url && (
-            <Field label="URL" htmlFor="new-item-url" error={errors.url}>
-              <Input
-                id="new-item-url"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://"
-                required
-              />
-            </Field>
-          )}
-
           {config.language && (
-            <Field label="Language" htmlFor="new-item-language" error={errors.language}>
-              <Input id="new-item-language" value={language} onChange={(e) => setLanguage(e.target.value)} />
-            </Field>
-          )}
-
-          {config.content && (
-            <Field label="Content" htmlFor="new-item-content" error={errors.content}>
-              <textarea
-                id="new-item-content"
-                rows={7}
-                className={`${textareaClass} font-mono text-xs`}
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
+            <Field label="Language" htmlFor="new-item-language" error={errors.language} source={sourceOf("language")}>
+              <Input
+                id="new-item-language"
+                value={values.language}
+                onChange={(e) => setField("language", e.target.value)}
               />
             </Field>
           )}
 
-          <Field label="Tags" htmlFor="new-item-tags" error={errors.tags} hint="Separate tags with commas.">
-            <Input id="new-item-tags" value={tags} onChange={(e) => setTags(e.target.value)} />
+          <Field
+            label="Tags"
+            htmlFor="new-item-tags"
+            error={errors.tags}
+            source={sourceOf("tags")}
+            hint="Separate tags with commas."
+          >
+            <Input id="new-item-tags" value={values.tags} onChange={(e) => setField("tags", e.target.value)} />
           </Field>
+
+          {hasGuesses && (
+            <button
+              type="button"
+              className="w-fit text-xs text-muted-foreground underline-offset-2 hover:underline"
+              onClick={() => setState(clearGuesses)}
+            >
+              Clear suggestions
+            </button>
+          )}
 
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" disabled={pending} />}>Cancel</DialogClose>
-            <Button type="submit" disabled={pending || !title.trim()}>
+            <Button type="submit" disabled={pending || tooLarge || !values.title.trim()}>
               {pending ? "Creating…" : "Create item"}
             </Button>
           </DialogFooter>
@@ -178,23 +416,42 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
   );
 }
 
+/** The sparkle beside a field the rules or the AI filled in. */
+function Mark({ source }: { source: SmartSource | undefined }) {
+  if (source !== "guess" && source !== "ai") return null;
+  const label = source === "ai" ? "Suggested by AI" : "Filled in for you";
+  return (
+    <span className="inline-flex items-center gap-1 normal-case text-primary" title={label}>
+      <Sparkles className="size-3" aria-hidden />
+      {source === "ai" ? <span className="text-[10px] font-medium">AI</span> : null}
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
 function Field({
   label,
   htmlFor,
   error,
   hint,
+  source,
   children,
 }: {
   label: string;
   htmlFor: string;
   error?: string;
   hint?: string;
+  source?: SmartSource;
   children: React.ReactNode;
 }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+      <label
+        htmlFor={htmlFor}
+        className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase"
+      >
         {label}
+        <Mark source={source} />
       </label>
       {children}
       {error ? (

@@ -9,6 +9,8 @@ export const RATE_LIMITS = {
   forgotPassword: { attempts: 3, window: "1 h" },
   resetPassword: { attempts: 5, window: "15 m" },
   resendVerification: { attempts: 3, window: "15 m" },
+  linkMetadata: { attempts: 30, window: "1 m" },
+  aiSuggest: { attempts: 10, window: "1 m" },
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;
