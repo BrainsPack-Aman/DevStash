@@ -1,0 +1,229 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Check, Copy, Pencil, Pin, Star, Trash2 } from "lucide-react";
+
+import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { formatLongDate } from "@/lib/format";
+import { itemTintStyle } from "@/lib/item-type-colors";
+import type { ItemDetail } from "@/types/dashboard";
+
+type DrawerState =
+  | { status: "closed" }
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; item: ItemDetail };
+
+const OpenItemContext = createContext<((id: string) => void) | null>(null);
+
+/** Opens the item drawer for the given item id. Must be used inside `ItemDrawerProvider`. */
+export function useOpenItem(): (id: string) => void {
+  const open = useContext(OpenItemContext);
+  if (!open) throw new Error("useOpenItem must be used inside ItemDrawerProvider");
+  return open;
+}
+
+export function ItemDrawerProvider({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<DrawerState>({ status: "closed" });
+  const controller = useRef<AbortController | null>(null);
+
+  const openItem = useCallback(async (id: string) => {
+    controller.current?.abort();
+    const abort = new AbortController();
+    controller.current = abort;
+
+    setOpen(true);
+    setState({ status: "loading" });
+
+    try {
+      const response = await fetch(`/api/items/${encodeURIComponent(id)}`, { signal: abort.signal });
+      const body = await response.json();
+      if (!response.ok || !body.success) {
+        throw new Error(response.status === 404 ? "This item no longer exists." : "Could not load this item.");
+      }
+      setState({ status: "ready", item: body.data });
+    } catch (error) {
+      if (abort.signal.aborted) return;
+      setState({
+        status: "error",
+        message: error instanceof Error && error.message ? error.message : "Could not load this item.",
+      });
+    }
+  }, []);
+
+  useEffect(() => () => controller.current?.abort(), []);
+
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) controller.current?.abort();
+  }
+
+  return (
+    <OpenItemContext.Provider value={openItem}>
+      {children}
+      <Sheet open={open} onOpenChange={handleOpenChange}>
+        <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
+          <DrawerBody state={state} />
+        </SheetContent>
+      </Sheet>
+    </OpenItemContext.Provider>
+  );
+}
+
+function DrawerBody({ state }: { state: DrawerState }) {
+  if (state.status === "ready") return <ItemDetails item={state.item} />;
+
+  const isError = state.status === "error";
+  return (
+    <>
+      <SheetHeader className="p-5 pr-12">
+        <SheetTitle>{isError ? "Something went wrong" : "Loading item"}</SheetTitle>
+        <SheetDescription className={isError ? undefined : "sr-only"}>
+          {isError ? state.message : "Fetching the item details."}
+        </SheetDescription>
+      </SheetHeader>
+      {!isError && <DrawerSkeleton />}
+    </>
+  );
+}
+
+function DrawerSkeleton() {
+  return (
+    <div className="space-y-5 px-5" aria-hidden>
+      <div className="h-6 w-2/3 animate-pulse rounded bg-muted" />
+      <div className="flex gap-2">
+        {Array.from({ length: 5 }, (_, i) => (
+          <div key={i} className="h-8 w-16 animate-pulse rounded-md bg-muted" />
+        ))}
+      </div>
+      <div className="h-16 animate-pulse rounded bg-muted" />
+      <div className="h-40 animate-pulse rounded bg-muted" />
+      <div className="h-6 w-1/2 animate-pulse rounded bg-muted" />
+    </div>
+  );
+}
+
+function ItemDetails({ item }: { item: ItemDetail }) {
+  const [copied, setCopied] = useState(false);
+  const copyValue = item.contentType === "URL" ? item.url : item.content;
+
+  async function copy() {
+    if (!copyValue) return;
+    try {
+      await navigator.clipboard.writeText(copyValue);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard can be blocked by the browser; nothing useful to show.
+    }
+  }
+
+  return (
+    <>
+      <SheetHeader className="gap-2 p-5 pr-12">
+        <SheetTitle className="heading text-xl">{item.title}</SheetTitle>
+        <span
+          className="text-item inline-flex w-fit items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium"
+          style={itemTintStyle(item.type.color)}
+        >
+          <ItemTypeIcon iconName={item.type.icon} className="size-3.5" />
+          {item.type.name}
+          {item.language && <span className="opacity-70">· {item.language}</span>}
+        </span>
+        <SheetDescription className="sr-only">Details for {item.title}</SheetDescription>
+      </SheetHeader>
+
+      <div className="flex items-center gap-1 border-y px-5 py-2">
+        <Button variant="ghost" size="sm" aria-pressed={item.isFavorite}>
+          <Star className={item.isFavorite ? "size-4 fill-favorite text-favorite" : "size-4"} />
+          Favorite
+        </Button>
+        <Button variant="ghost" size="sm" aria-pressed={item.isPinned}>
+          <Pin className={item.isPinned ? "size-4 fill-current" : "size-4"} />
+          Pin
+        </Button>
+        <Button variant="ghost" size="sm" onClick={copy} disabled={!copyValue}>
+          {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+          {copied ? "Copied" : "Copy"}
+        </Button>
+        <Button variant="ghost" size="sm">
+          <Pencil className="size-4" />
+          Edit
+        </Button>
+        <Button variant="ghost" size="icon-sm" className="ml-auto text-destructive" aria-label="Delete">
+          <Trash2 className="size-4" />
+        </Button>
+      </div>
+
+      <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-6">
+        {item.description && <Section title="Description">{item.description}</Section>}
+
+        {item.contentType === "URL" && item.url && (
+          <Section title="URL">
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="break-all text-primary underline-offset-2 hover:underline"
+            >
+              {item.url}
+            </a>
+          </Section>
+        )}
+
+        {item.content && (
+          <Section title="Content">
+            <pre className="max-h-[40vh] overflow-auto rounded-md border bg-background p-3 font-mono text-xs whitespace-pre-wrap">
+              {item.content}
+            </pre>
+          </Section>
+        )}
+
+        {item.tags.length > 0 && (
+          <Section title="Tags">
+            <ul className="flex flex-wrap gap-1.5">
+              {item.tags.map((tag) => (
+                <li key={tag} className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                  #{tag}
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+
+        {item.collections.length > 0 && (
+          <Section title="Collections">
+            <ul className="flex flex-wrap gap-1.5">
+              {item.collections.map((collection) => (
+                <li key={collection.id} className="rounded-md border px-2 py-0.5 text-xs">
+                  {collection.name}
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+
+        <Section title="Details">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <dt className="text-muted-foreground">Created</dt>
+            <dd>{formatLongDate(item.createdAt)}</dd>
+            <dt className="text-muted-foreground">Updated</dt>
+            <dd>{formatLongDate(item.updatedAt)}</dd>
+          </dl>
+        </Section>
+      </div>
+    </>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-1.5">
+      <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</h4>
+      <div className="text-sm">{children}</div>
+    </section>
+  );
+}

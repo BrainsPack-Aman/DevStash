@@ -60,3 +60,11 @@ export interface DashboardItem {
   type: { name: string; icon: string; color: string };
   tags: string[];
 }
+
+// One item with everything the drawer shows, fetched on click.
+export interface ItemDetail extends DashboardItem {
+  fileName: string | null;
+  fileSize: number | null;
+  updatedAt: string;
+  collections: { id: string; name: string }[];
+}

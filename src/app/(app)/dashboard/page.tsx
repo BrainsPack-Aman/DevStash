@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import CollectionCard from "@/components/dashboard/CollectionCard";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import ItemCard from "@/components/dashboard/ItemCard";
+import { ItemDrawerProvider } from "@/components/dashboard/ItemDrawer";
 import StatsCards from "@/components/dashboard/StatsCards";
 import TypingHeading from "@/components/dashboard/TypingHeading";
 import { getCollectionStats, getRecentCollections } from "@/lib/db/collections";
@@ -82,6 +83,7 @@ export default function DashboardPage() {
   const firstName = currentUser.name.split(" ")[0];
 
   return (
+    <ItemDrawerProvider>
     <div className="mx-auto max-w-6xl space-y-10">
       <header className="animate-in fade-in slide-in-from-bottom-1 duration-500 motion-reduce:animate-none">
         <Suspense fallback={<TypingHeading messages={getWelcomeMessages(firstName)} paused />}>
@@ -128,5 +130,6 @@ export default function DashboardPage() {
         </Suspense>
       </DashboardSection>
     </div>
+    </ItemDrawerProvider>
   );
 }

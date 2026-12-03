@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import type { DashboardItem, ItemType } from "@/types/dashboard";
+import type { DashboardItem, ItemDetail, ItemType } from "@/types/dashboard";
 
 export const RECENT_ITEMS_LIMIT = 10;
 
@@ -56,6 +56,32 @@ export async function getPinnedItems(): Promise<DashboardItem[]> {
 
 export async function getRecentItems(limit = RECENT_ITEMS_LIMIT): Promise<DashboardItem[]> {
   return (await findItems({}, limit)).map(toDashboardItem);
+}
+
+/** One item with its collections, or null when it does not exist. */
+export async function getItemById(id: string): Promise<ItemDetail | null> {
+  const row = await prisma.item.findFirst({
+    where: { ...userWhere, id },
+    select: {
+      ...itemSelect,
+      fileName: true,
+      fileSize: true,
+      updatedAt: true,
+      collections: {
+        select: { collection: { select: { id: true, name: true } } },
+        orderBy: { collection: { name: "asc" } },
+      },
+    },
+  });
+  if (!row) return null;
+
+  return {
+    ...toDashboardItem(row),
+    fileName: row.fileName,
+    fileSize: row.fileSize,
+    updatedAt: row.updatedAt.toISOString(),
+    collections: row.collections.map(({ collection }) => collection),
+  };
 }
 
 /** Items of one system type, newest first. */
