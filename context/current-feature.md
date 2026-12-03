@@ -1,31 +1,20 @@
-# Current Feature: Delete Items
+# Current Feature
 
-Let users delete an item from the item drawer, after a shadcn/ui confirmation, with a success toast.
+<!-- feature name and short description -->
 
 ## Status
 
-In Progress
+<!-- Not started | In Progress | Completed -->
+
+Not Started
 
 ## Goals
 
-- The Delete (trash) button in the item drawer's action bar opens a confirmation dialog built with the shadcn/ui `AlertDialog` (`src/components/ui/alert-dialog.tsx`)
-- The dialog names the item being deleted, says the deletion cannot be undone, and has Cancel and a destructive Delete button
-- Confirming deletes the item; Cancel closes the dialog and keeps the item
-- The Delete button shows a pending state and the dialog cannot be dismissed twice while deleting
-- On success: the dialog and the drawer close, a success toast ("Item deleted.") shows, and the card lists behind the drawer refresh so the item disappears
-- On failure: the item stays, the drawer stays open, and an error toast shows
-- Server action `deleteItem(itemId)` in `src/actions/items.ts` returns `{ success, error }`; it gets the session via `auth()`, checks ownership and calls the query function
-- Query function `deleteItem(userId, id)` in `lib/db/items.ts` deletes only an item that belongs to the user and reports whether one was deleted (join rows for tags and collections cascade; the tags and collections themselves stay)
-- An item the user does not own, or that no longer exists, returns "Item not found." and deletes nothing
-- Unit tests for the server action (signed out, not found, success, database error)
+<!-- Goals and Requirements -->
 
 ## Notes
 
-- Reuse the item toaster (`ITEM_TOASTER_ID`, top center) for the toasts so they stay separate from the auth toasts
-- Same ownership rule as item edit: deletion is checked against the signed-in user, while the lists still show the demo user's items, so for now only the demo user can delete the seeded items
-- Deleting files or images from storage is out of scope (file items are not built yet)
-- No migration needed: `ItemTag` and `ItemCollection` already cascade on item delete
-- Inline spec, no spec file; builds on the item drawer and edit mode (`ItemDrawer.tsx`, `src/actions/items.ts`)
+<!-- Any extra notes -->
 
 ## History
 
@@ -64,3 +53,4 @@ In Progress
 - **Three-column items list:** The `/items/<slug>` grid in `src/app/items/[type]/page.tsx` now has one column on phones, two from `md` and three from `lg` (`grid-cols-1 md:grid-cols-2 lg:grid-cols-3`), and the loading skeleton uses the same classes inside the same `max-w-6xl` wrapper so the layout does not jump. `ItemCard` already truncates titles and the code preview and clamps descriptions, so it fits the narrower cards. Also: Vitest was already set up; its tests fail when run from Git Bash because the lowercase drive path loads two copies of Vitest, so `npm test` must run from PowerShell (now noted in `CLAUDE.md`). `context/coding-standards.md` gained a Testing section (Vitest, server actions, API routes and utilities only, no component tests, mock external services) and `context/ai-integration-plan.md` a testing approach with Vitest steps per phase. Type check, lint and the 285 tests pass. Open follow-up: not looked at in a browser at each width.
 - **Item drawer:** Clicking an item card (dashboard and `/items/<slug>`) opens a right-side drawer (shadcn `Sheet`, `src/components/dashboard/ItemDrawer.tsx`) that shows the item's details; there is no separate item page. `ItemDrawerProvider` (client) holds the drawer state and is wrapped around both pages, `ItemCard` is now a client component that opens it on click, Enter or Space (`useOpenItem`). The full item is fetched on click from `GET /api/items/[id]` (`src/app/api/items/[id]/route.ts`: 401 without a session, 404 for an unknown item, 500 on error), which calls the new `getItemById` in `src/lib/db/items.ts` (adds collections, file info and updated date; type `ItemDetail` in `src/types/dashboard.ts`). A newer click cancels the previous fetch, and the drawer shows a skeleton while loading and a message on failure. The action bar has Favorite (yellow star when active), Pin, Copy (content, or the URL for links), Edit and a right-aligned Delete; the body shows description, URL, content, tags, collections and created/updated dates. No migration. Type check, lint and the 294 existing tests pass. Open follow-ups: not tried in a browser, `context/screenshots/dashboard-ui-drawer.png` does not exist so the layout was not compared, Favorite, Pin, Edit and Delete do nothing yet, the route only checks that someone is signed in and still loads the demo user's items (not scoped to the session user, like the rest of the app), and `getItemById` and the route have no unit tests.
 - **Item drawer edit mode:** The Edit button in the item drawer now switches the same drawer into inline edit mode (`src/components/dashboard/ItemEditForm.tsx`, used by `ItemDrawer.tsx`): Save and Cancel replace the action bar, Cancel discards, and Save returns to view mode with the updated item and calls `router.refresh()` so the cards behind it update. Title (required), Description and Tags (comma-separated) show for every type; Content (snippet, prompt, command, note), Language (snippet, command) and URL (link) show by type; type, collections and dates are display only. Save is disabled while the title is empty. `updateItem` in `src/actions/items.ts` takes the user from the session, validates with the Zod schema in `src/lib/item-schemas.ts` (trimmed title, valid URL, trimmed unique tags, blank optional text becomes null) and returns `{ success, data }` or `{ success: false, error, fieldErrors }`. `updateItem` in `src/lib/db/items.ts` checks that the item belongs to the user, replaces the tags (connect-or-create) in one transaction and returns the updated `ItemDetail` (it shares `itemDetailSelect` and `toItemDetail` with `getItemById`). Item toasts use a second sonner `Toaster` with its own id (`ITEM_TOASTER_ID` in `src/lib/toaster.ts`, top center), so they are separate from the auth and rate-limit toasts (top right). No migration. Unit tested (305 tests in total). Open follow-ups: not tried in a browser, saving checks the signed-in user but the lists still show the demo user's items, so only the demo user can save the seeded items ("Item not found" for anyone else), `updateItem` in `db/items.ts` has no unit test, and Favorite, Pin and Delete still do nothing.
+- **Delete items:** The trash button in the item drawer opens a shadcn `AlertDialog` (`src/components/dashboard/DeleteItemDialog.tsx`) that names the item, says it cannot be undone and has Cancel and a destructive Delete button (pending state "Deleting…", and the dialog cannot be dismissed while the request runs). `deleteItem(itemId)` in `src/actions/items.ts` takes the user from the session and returns `{ success }` or `{ success: false, error }` ("Item not found." when the item is missing or not the user's); `deleteItem(userId, id)` in `src/lib/db/items.ts` uses `deleteMany({ where: { id, userId } })`, so only the owner's item is removed and its tag and collection links cascade (the tags and collections stay). On success the dialog and drawer close, an "Item deleted." toast shows on the item toaster (top center), and `ItemDrawerProvider` records the id (`useIsItemDeleted`, read by `ItemCard`) so the card disappears at once, followed by `router.refresh()`; on failure the drawer stays and an error toast shows. No migration. Unit tested (309 tests in total). Open follow-ups: not tried in a browser, deletion checks the signed-in user while the lists still show the demo user's items (only the demo user can delete the seeded items), `deleteItem` in `db/items.ts` has no unit test, counts such as the list subtitle and the stats cards update only when the refresh arrives, stored files of file items are not removed (file items are not built yet), and Favorite and Pin still do nothing.
