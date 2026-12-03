@@ -1,20 +1,33 @@
-# Current Feature
+# Current Feature: Item Drawer Edit Mode
 
-<!-- feature name and short description -->
+Clicking Edit (pencil) in the item drawer's action bar switches the same drawer from view mode to inline edit mode.
 
 ## Status
 
-<!-- Not started | In Progress | Completed -->
-
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Goals and Requirements -->
+- Edit button toggles the drawer into edit mode; in edit mode the action bar is replaced with Save and Cancel
+- Cancel discards changes and returns to view mode
+- Save persists via a server action, returns to view mode and refreshes the drawer data
+- Toast on save success or error
+- Editable for all types: Title (required text input), Description (optional textarea), Tags (comma-separated input, converted to an array on save)
+- Type-specific fields: Content (textarea; snippet, prompt, command, note), Language (text input; snippet, command), URL (text input; link)
+- Display only in edit mode: item type, collections, created/updated dates
+- Zod schema validates the update payload in the server action: `title` trimmed and non-empty; `description`, `content`, `language` string or null, optional; `url` valid URL or null, optional; `tags` array of trimmed non-empty strings
+- Zod errors come back in the `{ success: false, error }` response so the client can show them
+- `updateItem(itemId, data)` in `src/actions/items.ts` returns `{ success, data, error }`; it validates with Zod, gets the session via `auth()`, checks ownership, then calls the query function
+- Query function `updateItem` in `lib/db/items.ts`: on update, disconnect all existing tags and connect-or-create the new ones; returns the updated `ItemDetail` so the drawer refreshes without a second fetch
 
 ## Notes
 
-<!-- Any extra notes -->
+- Keep it simple: no form library, controlled inputs with local state
+- Client side: disable Save when the title is empty (UX guard only); the server-side Zod check is the source of truth
+- The content textarea is not a code editor; that comes later
+- After save, call `router.refresh()` so the underlying card list reflects the changes
+- Spec: `context/features/item-drawer-edit-spec.md`
+- Builds on the item drawer (`src/components/dashboard/ItemDrawer.tsx`), whose Edit button is not wired yet
 
 ## History
 

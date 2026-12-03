@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { DashboardItem, ItemDetail, ItemType } from "@/types/dashboard";
 
@@ -58,23 +59,20 @@ export async function getRecentItems(limit = RECENT_ITEMS_LIMIT): Promise<Dashbo
   return (await findItems({}, limit)).map(toDashboardItem);
 }
 
-/** One item with its collections, or null when it does not exist. */
-export async function getItemById(id: string): Promise<ItemDetail | null> {
-  const row = await prisma.item.findFirst({
-    where: { ...userWhere, id },
-    select: {
-      ...itemSelect,
-      fileName: true,
-      fileSize: true,
-      updatedAt: true,
-      collections: {
-        select: { collection: { select: { id: true, name: true } } },
-        orderBy: { collection: { name: "asc" } },
-      },
-    },
-  });
-  if (!row) return null;
+const itemDetailSelect = {
+  ...itemSelect,
+  fileName: true,
+  fileSize: true,
+  updatedAt: true,
+  collections: {
+    select: { collection: { select: { id: true, name: true } } },
+    orderBy: { collection: { name: "asc" } },
+  },
+} as const;
 
+type ItemDetailRow = Prisma.ItemGetPayload<{ select: typeof itemDetailSelect }>;
+
+function toItemDetail(row: ItemDetailRow): ItemDetail {
   return {
     ...toDashboardItem(row),
     fileName: row.fileName,
@@ -82,6 +80,56 @@ export async function getItemById(id: string): Promise<ItemDetail | null> {
     updatedAt: row.updatedAt.toISOString(),
     collections: row.collections.map(({ collection }) => collection),
   };
+}
+
+/** One item with its collections, or null when it does not exist. */
+export async function getItemById(id: string): Promise<ItemDetail | null> {
+  const row = await prisma.item.findFirst({ where: { ...userWhere, id }, select: itemDetailSelect });
+  return row ? toItemDetail(row) : null;
+}
+
+export interface ItemUpdateData {
+  title: string;
+  description: string | null;
+  content: string | null;
+  url: string | null;
+  language: string | null;
+  tags: string[];
+}
+
+/**
+ * Updates an item that belongs to `userId` and replaces its tags (existing links are removed,
+ * new names are connected or created). Returns null when the user has no such item.
+ */
+export async function updateItem(
+  userId: string,
+  id: string,
+  data: ItemUpdateData,
+): Promise<ItemDetail | null> {
+  const { tags, ...fields } = data;
+
+  return prisma.$transaction(async (tx) => {
+    const owned = await tx.item.findFirst({ where: { id, userId }, select: { id: true } });
+    if (!owned) return null;
+
+    await tx.item.update({
+      where: { id },
+      data: {
+        ...fields,
+        tags: {
+          deleteMany: {},
+          create: tags.map((name) => ({
+            tag: {
+              connectOrCreate: { where: { userId_name: { userId, name } }, create: { name, userId } },
+            },
+          })),
+        },
+      },
+    });
+
+    const row = await tx.item.findFirst({ where: { id, userId }, select: itemDetailSelect });
+    return row ? toItemDetail(row) : null;
+  });
 }
 
 /** Items of one system type, newest first. */

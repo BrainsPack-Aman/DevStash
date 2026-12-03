@@ -1,8 +1,10 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Check, Copy, Pencil, Pin, Star, Trash2 } from "lucide-react";
 
+import ItemEditForm from "@/components/dashboard/ItemEditForm";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -26,6 +28,7 @@ export function useOpenItem(): (id: string) => void {
 }
 
 export function ItemDrawerProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<DrawerState>({ status: "closed" });
   const controller = useRef<AbortController | null>(null);
@@ -56,6 +59,12 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
 
   useEffect(() => () => controller.current?.abort(), []);
 
+  function handleSaved(item: ItemDetail) {
+    setState({ status: "ready", item });
+    // Refresh the server-rendered card lists behind the drawer.
+    router.refresh();
+  }
+
   function handleOpenChange(next: boolean) {
     setOpen(next);
     if (!next) controller.current?.abort();
@@ -66,15 +75,22 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
       {children}
       <Sheet open={open} onOpenChange={handleOpenChange}>
         <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
-          <DrawerBody state={state} />
+          <DrawerBody state={state} onSaved={handleSaved} />
         </SheetContent>
       </Sheet>
     </OpenItemContext.Provider>
   );
 }
 
-function DrawerBody({ state }: { state: DrawerState }) {
-  if (state.status === "ready") return <ItemDetails item={state.item} />;
+function DrawerBody({
+  state,
+  onSaved,
+}: {
+  state: DrawerState;
+  onSaved: (item: ItemDetail) => void;
+}) {
+  // Keyed by id so edit mode never carries over to another item.
+  if (state.status === "ready") return <ItemDetails key={state.item.id} item={state.item} onSaved={onSaved} />;
 
   const isError = state.status === "error";
   return (
@@ -106,8 +122,9 @@ function DrawerSkeleton() {
   );
 }
 
-function ItemDetails({ item }: { item: ItemDetail }) {
+function ItemDetails({ item, onSaved }: { item: ItemDetail; onSaved: (item: ItemDetail) => void }) {
   const [copied, setCopied] = useState(false);
+  const [editing, setEditing] = useState(false);
   const copyValue = item.contentType === "URL" ? item.url : item.content;
 
   async function copy() {
@@ -119,6 +136,19 @@ function ItemDetails({ item }: { item: ItemDetail }) {
     } catch {
       // Clipboard can be blocked by the browser; nothing useful to show.
     }
+  }
+
+  if (editing) {
+    return (
+      <ItemEditForm
+        item={item}
+        onCancel={() => setEditing(false)}
+        onSaved={(saved) => {
+          setEditing(false);
+          onSaved(saved);
+        }}
+      />
+    );
   }
 
   return (
@@ -149,7 +179,7 @@ function ItemDetails({ item }: { item: ItemDetail }) {
           {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
           {copied ? "Copied" : "Copy"}
         </Button>
-        <Button variant="ghost" size="sm">
+        <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
           <Pencil className="size-4" />
           Edit
         </Button>
