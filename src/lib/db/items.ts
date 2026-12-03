@@ -110,7 +110,11 @@ export interface ItemCreateData {
  * Creates an item for `userId` under the system item type with `data.slug`, connecting or
  * creating its tags. Returns null when that item type does not exist.
  */
-export async function createItem(userId: string, data: ItemCreateData): Promise<ItemDetail | null> {
+export async function createItem(
+  userId: string,
+  data: ItemCreateData,
+  draftId?: string,
+): Promise<ItemDetail | null> {
   const { slug, tags, ...fields } = data;
 
   const itemType = await prisma.itemType.findFirst({
@@ -119,11 +123,36 @@ export async function createItem(userId: string, data: ItemCreateData): Promise<
   });
   if (!itemType) return null;
 
-  const row = await prisma.item.create({
-    data: { ...fields, userId, itemTypeId: itemType.id, tags: { create: tagLinks(userId, tags) } },
-    select: itemDetailSelect,
-  });
-  return toItemDetail(row);
+  // Looked up before the transaction, which should hold as little work as possible.
+  const isPro = draftId
+    ? ((await prisma.user.findUnique({ where: { id: userId }, select: { isPro: true } }))?.isPro ?? false)
+    : false;
+
+  return prisma.$transaction(
+    async (tx) => {
+      const row = await tx.item.create({
+        data: { ...fields, userId, itemTypeId: itemType.id, tags: { create: tagLinks(userId, tags) } },
+        select: itemDetailSelect,
+      });
+
+      // An item created from an AI draft uses up one free credit. Claiming the draft (itemId still
+      // null) is what makes it count once: a used, unknown or someone else's draft changes nothing.
+      if (draftId) {
+        const claimed = await tx.aiDraft.updateMany({
+          where: { id: draftId, userId, itemId: null },
+          data: { itemId: row.id },
+        });
+        if (claimed.count > 0 && !isPro) {
+          await tx.user.update({ where: { id: userId }, data: { aiCreditsUsed: { increment: 1 } } });
+        }
+      }
+
+      return toItemDetail(row);
+    },
+    // The default is 5 seconds. Creating an item links each tag with a few queries, and over a
+    // slow connection to the database that is not enough: the claim failed and the item was lost.
+    { maxWait: 10_000, timeout: 30_000 },
+  );
 }
 
 export interface ItemUpdateData {

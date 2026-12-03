@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { updateItem } from "@/actions/items";
 import { formatLongDate } from "@/lib/format";
+import { safeAction } from "@/lib/safe-action";
 import { ITEM_TOASTER_ID } from "@/lib/toaster";
 import { parseTags } from "@/lib/item-schemas";
 import { itemTintStyle } from "@/lib/item-type-colors";
@@ -45,14 +46,16 @@ export default function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormPr
 
   function save() {
     startTransition(async () => {
-      const result = await updateItem(item.id, {
-        title,
-        description,
-        content: showContent ? content : item.content,
-        language: showLanguage ? language : item.language,
-        url: showUrl ? url : item.url,
-        tags: parseTags(tags),
-      });
+      const result = await safeAction(() =>
+        updateItem(item.id, {
+          title,
+          description,
+          content: showContent ? content : item.content,
+          language: showLanguage ? language : item.language,
+          url: showUrl ? url : item.url,
+          tags: parseTags(tags),
+        }),
+      );
 
       if (!result.success) {
         setErrors(result.fieldErrors ?? {});

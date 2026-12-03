@@ -5,9 +5,10 @@ import { hash } from "bcryptjs";
 import { prisma } from "../src/lib/prisma";
 import {
   BCRYPT_ROUNDS,
-  DEMO_USER,
+  DEMO_ACCOUNTS,
   SEED_COLLECTIONS,
   SYSTEM_ITEM_TYPES,
+  type DemoAccount,
   type SeedCollection,
   type SeedItem,
 } from "./seed-data";
@@ -55,21 +56,21 @@ async function seedSystemItemTypes(): Promise<{ tally: Tally; typeIdBySlug: Type
   return { tally, typeIdBySlug };
 }
 
-async function seedDemoUser(): Promise<{ id: string; created: boolean }> {
-  const hashedPassword = await hash(DEMO_USER.password, BCRYPT_ROUNDS);
-  const existing = await prisma.user.findUnique({ where: { email: DEMO_USER.email }, select: { id: true } });
+async function seedUser(account: DemoAccount): Promise<{ id: string; created: boolean }> {
+  const hashedPassword = await hash(account.password, BCRYPT_ROUNDS);
+  const existing = await prisma.user.findUnique({ where: { email: account.email }, select: { id: true } });
 
-  // The password is reset to the demo value on every run; emailVerified is set once.
+  // The password and plan are reset to the demo values on every run; emailVerified is set once.
   const user = await prisma.user.upsert({
-    where: { email: DEMO_USER.email },
+    where: { email: account.email },
     create: {
-      email: DEMO_USER.email,
-      name: DEMO_USER.name,
+      email: account.email,
+      name: account.name,
       hashedPassword,
-      isPro: DEMO_USER.isPro,
+      isPro: account.isPro,
       emailVerified: new Date(),
     },
-    update: { name: DEMO_USER.name, hashedPassword, isPro: DEMO_USER.isPro },
+    update: { name: account.name, hashedPassword, isPro: account.isPro },
     select: { id: true },
   });
 
@@ -147,13 +148,29 @@ async function seedCollectionsAndItems(userId: string, typeIdBySlug: TypeIdBySlu
 }
 
 async function main() {
+  // `--users-only` creates or refreshes the demo accounts and leaves every item and collection
+  // alone, so edits made to the sample items by hand are not overwritten.
+  const usersOnly = process.argv.includes("--users-only");
+
   const { tally: types, typeIdBySlug } = await seedSystemItemTypes();
   console.log(describe("System item types", types));
 
-  const user = await seedDemoUser();
-  console.log(`Demo user ${DEMO_USER.email}: ${user.created ? "created" : "already existed (password reset to the demo value)"}`);
+  const users = [];
+  for (const account of DEMO_ACCOUNTS) {
+    const user = await seedUser(account);
+    users.push(user);
+    console.log(
+      `${account.isPro ? "Pro demo user" : "Demo user"} ${account.email}: ${user.created ? "created" : "already existed (password and plan reset to the demo values)"}`,
+    );
+  }
 
-  const { collections, items } = await seedCollectionsAndItems(user.id, typeIdBySlug);
+  if (usersOnly) {
+    console.log("--users-only: collections and items were left as they are.");
+    return;
+  }
+
+  // Only the first account gets the sample data.
+  const { collections, items } = await seedCollectionsAndItems(users[0].id, typeIdBySlug);
   console.log(describe("Collections", collections));
   console.log(describe("Items", items));
 }

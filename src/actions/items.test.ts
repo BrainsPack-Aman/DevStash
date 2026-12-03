@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createItem, deleteItem, updateItem } from "@/actions/items";
+import { createItem, deleteItem, fetchLinkMetadata, suggestItemDetails, updateItem } from "@/actions/items";
 import { auth } from "@/auth";
+import { suggestWithAi } from "@/lib/ai/suggest";
+import { addDraftCall, findDraft, getAiQuota, startDraft } from "@/lib/db/ai-drafts";
+import { fetchPageMetadata } from "@/lib/link-metadata";
+import { checkActionRateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import {
   createItem as createItemInDb,
   deleteItem as deleteItemInDb,
@@ -9,6 +13,15 @@ import {
 } from "@/lib/db/items";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
+vi.mock("@/lib/link-metadata", () => ({ fetchPageMetadata: vi.fn() }));
+vi.mock("@/lib/ai/suggest", () => ({ suggestWithAi: vi.fn() }));
+vi.mock("@/lib/db/ai-drafts", () => ({
+  addDraftCall: vi.fn(),
+  findDraft: vi.fn(),
+  getAiQuota: vi.fn(),
+  startDraft: vi.fn(),
+}));
+vi.mock("@/lib/rate-limit", () => ({ checkActionRateLimit: vi.fn(), rateLimitMessage: vi.fn() }));
 vi.mock("@/lib/db/items", () => ({ createItem: vi.fn(), updateItem: vi.fn(), deleteItem: vi.fn() }));
 
 const payload = { title: " Hook ", description: "d", content: "c", url: null, language: "ts", tags: ["a"] };
@@ -114,6 +127,7 @@ describe("createItem", () => {
     expect(createItemInDb).toHaveBeenCalledWith(
       "u1",
       expect.objectContaining({ slug: "prompts", contentType: "TEXT", title: "Hook", language: null, url: null }),
+      undefined,
     );
   });
 
@@ -126,6 +140,7 @@ describe("createItem", () => {
     expect(createItemInDb).toHaveBeenCalledWith(
       "u1",
       expect.objectContaining({ slug: "links", contentType: "URL", url: "https://example.com", content: null }),
+      undefined,
     );
   });
 
@@ -139,5 +154,203 @@ describe("createItem", () => {
     vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
     vi.mocked(createItemInDb).mockRejectedValue(new Error("boom"));
     expect(await createItem(newItem)).toMatchObject({ success: false, error: "Something went wrong. Please try again." });
+  });
+});
+
+describe("fetchLinkMetadata", () => {
+  const metadata = { title: "Next.js", description: "The React Framework", siteName: null };
+
+  it("refuses when signed out", async () => {
+    vi.mocked(auth).mockResolvedValue(null as never);
+    expect((await fetchLinkMetadata("https://example.com")).success).toBe(false);
+    expect(fetchPageMetadata).not.toHaveBeenCalled();
+  });
+
+  it("refuses text that is not a URL", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    expect(await fetchLinkMetadata("just some text")).toEqual({ success: false, error: "Enter a valid URL." });
+    expect(fetchPageMetadata).not.toHaveBeenCalled();
+  });
+
+  it("stops when the user is over the rate limit", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(checkActionRateLimit).mockResolvedValue({ success: false, remaining: 0, reset: 1 });
+    vi.mocked(rateLimitMessage).mockReturnValue("Too many attempts.");
+    expect(await fetchLinkMetadata("https://example.com")).toEqual({ success: false, error: "Too many attempts." });
+    expect(fetchPageMetadata).not.toHaveBeenCalled();
+  });
+
+  it("reads the page, limiting by user and adding https:// to a bare domain", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(checkActionRateLimit).mockResolvedValue({ success: true, remaining: 29, reset: 0 });
+    vi.mocked(fetchPageMetadata).mockResolvedValue(metadata);
+
+    expect(await fetchLinkMetadata("example.com/docs")).toEqual({ success: true, data: metadata });
+    expect(checkActionRateLimit).toHaveBeenCalledWith("linkMetadata", "u1");
+    expect(fetchPageMetadata).toHaveBeenCalledWith("https://example.com/docs");
+  });
+
+  it("reports a page that cannot be read without throwing", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(checkActionRateLimit).mockResolvedValue({ success: true, remaining: 29, reset: 0 });
+    vi.mocked(fetchPageMetadata).mockRejectedValue(new Error("blocked"));
+    expect(await fetchLinkMetadata("https://example.com")).toEqual({ success: false, error: "Could not read that page." });
+  });
+});
+
+describe("createItem with an AI draft", () => {
+  const newItem = { type: "snippet" as const, title: "Hook", description: "", content: "c", language: "ts", url: "", tags: [] };
+
+  it("passes the draft to the database so it can use up a credit", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(createItemInDb).mockResolvedValue({ id: "i1" } as never);
+
+    await createItem(newItem, "draft-1");
+
+    expect(createItemInDb).toHaveBeenCalledWith("u1", expect.objectContaining({ slug: "snippets" }), "draft-1");
+  });
+
+  it("ignores a draft id that is empty or absurdly long", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(createItemInDb).mockResolvedValue({ id: "i1" } as never);
+
+    await createItem(newItem, "");
+    await createItem(newItem, "x".repeat(61));
+
+    expect(vi.mocked(createItemInDb).mock.calls.map((call) => call[2])).toEqual([undefined, undefined]);
+  });
+
+  it("refuses an oversized paste with a message instead of reaching the database", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    const result = await createItem({ ...newItem, content: "x".repeat(150_001) });
+    expect(result).toMatchObject({ success: false, fieldErrors: { content: expect.stringContaining("at most 150,000") } });
+    expect(createItemInDb).not.toHaveBeenCalled();
+  });
+});
+
+describe("suggestItemDetails", () => {
+  const suggestion = { type: "snippet" as const, title: "A title", description: "", language: "typescript", tags: ["react"] };
+  const freeQuota = { isPro: false, creditsUsed: 0, openDrafts: 0 };
+  const now = Date.now();
+  const openDraft = { id: "d1", calls: 1, itemId: null, createdAt: new Date(now - 60_000) };
+
+  function signedIn(quota = freeQuota) {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(checkActionRateLimit).mockResolvedValue({ success: true, remaining: 9, reset: 0 });
+    vi.mocked(getAiQuota).mockResolvedValue(quota);
+    vi.mocked(suggestWithAi).mockResolvedValue({ ok: true, data: suggestion });
+    vi.mocked(startDraft).mockResolvedValue("new-draft");
+    vi.mocked(findDraft).mockResolvedValue(null);
+  }
+
+  it("refuses when signed out and does nothing", async () => {
+    vi.mocked(auth).mockResolvedValue(null as never);
+    expect(await suggestItemDetails({ text: "const a = 1;" })).toMatchObject({ success: false, reason: "unauthorized" });
+    expect(suggestWithAi).not.toHaveBeenCalled();
+  });
+
+  it("refuses blank or oversized text", async () => {
+    signedIn();
+    expect(await suggestItemDetails({ text: "  \n " })).toMatchObject({ success: false, reason: "invalid" });
+    expect(await suggestItemDetails({ text: "x".repeat(150_001) })).toMatchObject({ success: false, reason: "invalid" });
+    expect(suggestWithAi).not.toHaveBeenCalled();
+  });
+
+  it("stops when the user is over the rate limit", async () => {
+    signedIn();
+    vi.mocked(checkActionRateLimit).mockResolvedValue({ success: false, remaining: 0, reset: 1 });
+    vi.mocked(rateLimitMessage).mockReturnValue("Too many attempts.");
+    expect(await suggestItemDetails({ text: "const a = 1;" })).toMatchObject({ success: false, reason: "rate-limited" });
+    expect(checkActionRateLimit).toHaveBeenCalledWith("aiSuggest", "u1");
+    expect(suggestWithAi).not.toHaveBeenCalled();
+  });
+
+  it("starts a draft for a first successful answer and returns it", async () => {
+    signedIn();
+    expect(await suggestItemDetails({ text: "const a = 1;" })).toEqual({ success: true, data: { suggestion, draftId: "new-draft" } });
+    expect(startDraft).toHaveBeenCalledWith("u1");
+    expect(addDraftCall).not.toHaveBeenCalled();
+  });
+
+  it("allows the fifth item and refuses the sixth", async () => {
+    signedIn({ isPro: false, creditsUsed: 4, openDrafts: 0 });
+    expect((await suggestItemDetails({ text: "const a = 1;" })).success).toBe(true);
+
+    vi.mocked(suggestWithAi).mockClear();
+    signedIn({ isPro: false, creditsUsed: 5, openDrafts: 0 });
+    expect(await suggestItemDetails({ text: "const a = 1;" })).toMatchObject({ success: false, reason: "no-credits" });
+    expect(suggestWithAi).not.toHaveBeenCalled();
+  });
+
+  it("counts open drafts, so abandoned dialogs cannot give unlimited calls", async () => {
+    signedIn({ isPro: false, creditsUsed: 3, openDrafts: 2 });
+    expect(await suggestItemDetails({ text: "const a = 1;" })).toMatchObject({ success: false, reason: "no-credits" });
+  });
+
+  it("never limits a paid user", async () => {
+    signedIn({ isPro: true, creditsUsed: 500, openDrafts: 50 });
+    expect((await suggestItemDetails({ text: "const a = 1;" })).success).toBe(true);
+  });
+
+  it("reuses the dialog's own draft, even with no new credits left", async () => {
+    signedIn({ isPro: false, creditsUsed: 5, openDrafts: 0 });
+    vi.mocked(findDraft).mockResolvedValue(openDraft);
+
+    expect(await suggestItemDetails({ text: "const a = 1;", draftId: "d1" })).toEqual({
+      success: true,
+      data: { suggestion, draftId: "d1" },
+    });
+    expect(addDraftCall).toHaveBeenCalledWith("u1", "d1");
+    expect(startDraft).not.toHaveBeenCalled();
+  });
+
+  it("stops a draft that used all its calls", async () => {
+    signedIn();
+    vi.mocked(findDraft).mockResolvedValue({ ...openDraft, calls: 3 });
+    expect(await suggestItemDetails({ text: "const a = 1;", draftId: "d1" })).toMatchObject({ success: false, reason: "draft-limit" });
+    expect(suggestWithAi).not.toHaveBeenCalled();
+  });
+
+  it("treats an unknown, foreign or used draft as no draft", async () => {
+    signedIn();
+    vi.mocked(findDraft).mockResolvedValue(null);
+    expect((await suggestItemDetails({ text: "const a = 1;", draftId: "someone-elses" })).success).toBe(true);
+    expect(findDraft).toHaveBeenCalledWith("u1", "someone-elses");
+    expect(startDraft).toHaveBeenCalledTimes(1);
+
+    vi.mocked(findDraft).mockResolvedValue({ ...openDraft, itemId: "item-9" });
+    await suggestItemDetails({ text: "const a = 1;", draftId: "d1" });
+    expect(addDraftCall).not.toHaveBeenCalled();
+  });
+
+  it.each(["unavailable", "rate-limited", "failed"] as const)("charges nothing when the AI answers %s", async (reason) => {
+    signedIn();
+    vi.mocked(suggestWithAi).mockResolvedValue({ ok: false, reason });
+    expect(await suggestItemDetails({ text: "const a = 1;" })).toMatchObject({ success: false, reason });
+    expect(startDraft).not.toHaveBeenCalled();
+    expect(addDraftCall).not.toHaveBeenCalled();
+  });
+
+  it("sends a link as an address with the page details, and a forced type as that type", async () => {
+    signedIn();
+    await suggestItemDetails({
+      text: "example.com/docs",
+      linkMetadata: { title: "Docs", description: "The docs" },
+    });
+    expect(suggestWithAi).toHaveBeenLastCalledWith({
+      text: "example.com/docs",
+      forcedType: undefined,
+      link: { url: "https://example.com/docs", title: "Docs", description: "The docs" },
+    });
+
+    await suggestItemDetails({ text: "https://example.com", forcedType: "note" });
+    expect(suggestWithAi).toHaveBeenLastCalledWith({ text: "https://example.com", forcedType: "note", link: undefined });
+  });
+
+  it("reports a failure of its own as failed without throwing", async () => {
+    signedIn();
+    vi.mocked(getAiQuota).mockRejectedValue(new Error("db down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await suggestItemDetails({ text: "const a = 1;" })).toMatchObject({ success: false, reason: "failed" });
   });
 });

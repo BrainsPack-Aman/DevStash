@@ -1,16 +1,27 @@
 "use server";
 
+import { z } from "zod";
+
 import { auth } from "@/auth";
+import { suggestWithAi } from "@/lib/ai/suggest";
+import { canStartDraft, draftState } from "@/lib/ai-credits";
+import { addDraftCall, findDraft, getAiQuota, startDraft } from "@/lib/db/ai-drafts";
 import {
   createItem as createItemInDb,
   deleteItem as deleteItemInDb,
   updateItem as updateItemInDb,
 } from "@/lib/db/items";
 import { getFieldErrors } from "@/lib/form-errors";
+import { normalizeUrl, type AiSuggestion, type LinkMetadata } from "@/lib/item-guess";
+import { fetchPageMetadata } from "@/lib/link-metadata";
+import { checkActionRateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import {
   createItemSchema,
+  ITEM_LIMITS,
+  NEW_ITEM_TYPES,
   updateItemSchema,
   type CreateItemInput,
+  type NewItemTypeValue,
   type UpdateItemInput,
 } from "@/lib/item-schemas";
 import type { FieldErrors } from "@/types/auth";
@@ -20,7 +31,11 @@ export type UpdateItemResult =
   | { success: true; data: ItemDetail }
   | { success: false; error: string; fieldErrors?: FieldErrors };
 
-export async function createItem(data: CreateItemInput): Promise<UpdateItemResult> {
+/**
+ * `draftId` is the AI draft of the dialog, when AI fill helped: creating the item then uses one
+ * free credit. An unknown, used or foreign draft is ignored and the item is created anyway.
+ */
+export async function createItem(data: CreateItemInput, draftId?: string): Promise<UpdateItemResult> {
   // The owner always comes from the session, never from the payload.
   const userId = (await auth())?.user?.id;
   if (!userId) return { success: false, error: "Your session has expired. Sign in again." };
@@ -32,12 +47,122 @@ export async function createItem(data: CreateItemInput): Promise<UpdateItemResul
   }
 
   try {
-    const item = await createItemInDb(userId, parsed.data);
+    const item = await createItemInDb(
+      userId,
+      parsed.data,
+      typeof draftId === "string" && draftId.length > 0 && draftId.length <= 60 ? draftId : undefined,
+    );
     if (!item) return { success: false, error: "That item type is not available." };
     return { success: true, data: item };
   } catch (error) {
     console.error("Creating the item failed:", error);
     return { success: false, error: "Something went wrong. Please try again." };
+  }
+}
+
+export type LinkMetadataResult =
+  | { success: true; data: LinkMetadata }
+  | { success: false; error: string };
+
+/** Reads the title and description of a web page, for the New item form to fill in. */
+export async function fetchLinkMetadata(url: string): Promise<LinkMetadataResult> {
+  const userId = (await auth())?.user?.id;
+  if (!userId) return { success: false, error: "Your session has expired. Sign in again." };
+
+  const address = normalizeUrl(url);
+  if (!address) return { success: false, error: "Enter a valid URL." };
+
+  const limit = await checkActionRateLimit("linkMetadata", userId);
+  if (!limit.success) return { success: false, error: rateLimitMessage(limit.reset) };
+
+  try {
+    return { success: true, data: await fetchPageMetadata(address) };
+  } catch {
+    // A page that cannot be read is normal (offline, blocked, not HTML); the form keeps its guess.
+    return { success: false, error: "Could not read that page." };
+  }
+}
+
+export type SuggestFailureReason =
+  | "unauthorized"
+  | "invalid"
+  | "rate-limited"
+  | "no-credits"
+  | "draft-limit"
+  | "unavailable"
+  | "failed";
+
+export type SuggestItemResult =
+  | { success: true; data: { suggestion: AiSuggestion; draftId: string } }
+  | { success: false; reason: SuggestFailureReason; error: string };
+
+const suggestInputSchema = z.object({
+  draftId: z.string().max(60).optional(),
+  text: z.string().max(ITEM_LIMITS.content),
+  forcedType: z.enum(NEW_ITEM_TYPES.map((type) => type.value) as [NewItemTypeValue, ...NewItemTypeValue[]]).optional(),
+  linkMetadata: z
+    .object({ title: z.string().max(500).nullish(), description: z.string().max(1000).nullish() })
+    .optional(),
+});
+
+export type SuggestItemInput = z.input<typeof suggestInputSchema>;
+
+function suggestFailure(reason: SuggestFailureReason, error: string): SuggestItemResult {
+  return { success: false, reason, error };
+}
+
+/**
+ * Asks the AI to fill in the New item form. Free users get a few items with AI fill (see
+ * `src/lib/ai-credits.ts`); a call that fails, or cannot run because the key is missing, costs
+ * nothing. The credit is used only when an item is created from the draft this returns.
+ */
+export async function suggestItemDetails(input: SuggestItemInput): Promise<SuggestItemResult> {
+  const userId = (await auth())?.user?.id;
+  if (!userId) return suggestFailure("unauthorized", "Your session has expired. Sign in again.");
+
+  const parsed = suggestInputSchema.safeParse(input);
+  if (!parsed.success || !parsed.data.text.trim()) return suggestFailure("invalid", "Nothing to suggest from.");
+  const { draftId, text, forcedType, linkMetadata } = parsed.data;
+
+  const limit = await checkActionRateLimit("aiSuggest", userId);
+  if (!limit.success) return suggestFailure("rate-limited", rateLimitMessage(limit.reset));
+
+  try {
+    const quota = await getAiQuota(userId);
+    if (!quota) return suggestFailure("unauthorized", "Your session has expired. Sign in again.");
+
+    // Reuse the dialog's own draft while it has calls left; any other id is treated as no draft.
+    let reuse: string | null = null;
+    if (draftId) {
+      const draft = await findDraft(userId, draftId);
+      const state = draft ? draftState(draft) : "closed";
+      if (state === "limit") return suggestFailure("draft-limit", "Suggestions for this item are used up.");
+      if (draft && state === "reusable") reuse = draft.id;
+    }
+    if (!reuse && !canStartDraft(quota)) {
+      return suggestFailure("no-credits", "You have used your free AI fills.");
+    }
+
+    const address = forcedType && forcedType !== "link" ? null : normalizeUrl(text);
+    const result = await suggestWithAi({
+      text,
+      forcedType,
+      link: address ? { url: address, ...linkMetadata } : undefined,
+    });
+    if (!result.ok) {
+      return suggestFailure(result.reason, "AI suggestions are not available right now.");
+    }
+
+    // Only a successful answer is counted: it joins the draft, or starts one.
+    if (reuse) {
+      await addDraftCall(userId, reuse);
+    } else {
+      reuse = await startDraft(userId);
+    }
+    return { success: true, data: { suggestion: result.data, draftId: reuse } };
+  } catch (error) {
+    console.error("Suggesting item details failed:", error);
+    return suggestFailure("failed", "AI suggestions are not available right now.");
   }
 }
 
