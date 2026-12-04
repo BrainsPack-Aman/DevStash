@@ -1,34 +1,20 @@
-# Current Feature: Manage Items in Collections
+# Current Feature
 
-<!-- Add items to a collection when creating it or later, and remove items from it -->
+<!-- feature name and short description -->
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-In Progress
+Not Started
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
-- When creating a collection (New collection dialog), the user can optionally pick existing items to put in it
-- After a collection exists, the user can add more items to it from `/collections/[id]` (an "Add items" action with a picker of the user's items that are not in it yet)
-- The user can remove an item from a collection (from `/collections/[id]`) without deleting the item
-- Removing only deletes the item–collection link; the item stays in the app and in its other collections
-- Adding and removing update the collection page, item counts and cards without a stale view
-- Everything is scoped to the signed-in user: only the user's own items and collections can be linked or unlinked
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Today an item can be put in collections only from the New item dialog and the item edit form (`CollectionPicker.tsx`, `collectionIds` on the item schemas); this feature adds the other direction, starting from the collection
-- Reuse the `ItemCollection` table (no migration expected) and keep server-side ownership checks like `ownedCollectionIds` in `src/lib/db/items.ts`
-- Adding must ignore items already in the collection (no duplicates) and drop ids the user does not own
-- Removing from the collection page should ask for no confirmation beyond a clear label (it is non-destructive), unless it is judged risky
-- New server actions go in `src/actions/collections.ts` with unit tests; the New collection dialog currently posts to `POST /api/collections`, so it needs an optional `itemIds` field there
-- Open question to settle while building: a large item list in the picker may need search or a cap
 
 ## History
 
@@ -91,3 +77,5 @@ In Progress
 - **Collections pages:** `/collections` lists all of the signed-in user's collections with the existing `CollectionCard` (`src/app/(app)/collections/page.tsx`; `?filter=favorites` shows only favorites, which the sidebar's "View all favorites" link uses; collections created this session show at once through `CreatedCollectionCards`), and `/collections/[id]` shows one collection's name, description, favorite star and item count above the existing `ItemCard` grid with the item drawer (`src/app/(app)/collections/[id]/page.tsx`), with a back link, a skeleton, an empty state and the themed 404 page for an unknown or foreign id. `getCollectionById` (`src/lib/db/collections.ts`, `findCollections` now takes an extra filter and still puts `userId` last) and `getItemsByCollection` (`src/lib/db/items.ts`, newest first, at most `ITEM_LIST_LIMIT`) are scoped to the user, and the proxy matcher now includes `/collections/:path*`. The sidebar's "View all collections" link and every collection card already pointed to the new routes, so they were not changed. No migration. Type check, lint and the 667 existing tests pass. Open follow-ups: not tried in a browser, the new queries and pages have no unit tests, and `/collections` has no pagination or favorite toggle.
 
 - **Collection actions (edit, delete, favorite):** `/collections/[id]` has favorite, edit and delete icon buttons (`CollectionActions.tsx`). Edit opens `EditCollectionDialog.tsx` (name and description, same rules as create via `updateCollectionSchema`), delete opens `DeleteCollectionDialog.tsx` (an alert dialog saying the items are kept) and returns to `/collections` afterwards. Collection cards (`/collections` and the dashboard) have a 3-dots menu (`CollectionCardMenu.tsx`) with Favorite, Edit and Delete; the card is now a container with a stretched title link, so a click anywhere else opens the collection and the menu does not navigate. `updateCollection` and `deleteCollection` server actions (`src/actions/collections.ts`) take the owner from the session; the db helpers filter by `userId` (`updateMany`/`deleteMany`), and deleting a collection removes only the collection and its `ItemCollection` links (cascade), never the items. Favorite is a placeholder and does nothing yet. No migration. Unit tested (676 tests in total). Open follow-ups: not tried in a browser, the favorite button and menu item do nothing, the dialogs are not unit tested (components are not tested here), a collection deleted this session still shows in the pickers and sidebar until the refresh arrives, and the update/delete actions have no rate limit.
+
+- **Add and remove items in collections:** An item can now be put in a collection from the collection's side. The New collection dialog (`NewCollectionDialog.tsx`) has an optional, searchable "Items" checklist (`ItemPicker.tsx`, loaded with the `getItemOptions` action when the dialog opens) and sends `itemIds` to `POST /api/collections` (`createCollectionSchema` takes de-duplicated `itemIds`, at most 500; `updateCollectionSchema` stays name and description only). `/collections/[id]` has an "Add items" button (`AddItemsDialog.tsx`, lists only items not in the collection) and each item card has a small remove button (`CollectionItemCard.tsx`, no confirmation, hides the card at once and refreshes). Server actions `addItemsToCollection`, `removeItemFromCollection` and `getItemOptions` (`src/actions/collections.ts`) take the owner from the session; the db helpers in `src/lib/db/collections.ts` (`createCollection` with items, `addItemsToCollection` with `skipDuplicates`, `removeItemFromCollection`, `listItemOptions`) keep only the user's own items, check the collection belongs to the user, touch `updatedAt`, and removing deletes only the `ItemCollection` link, never the item. No migration. Unit tested (703 tests in total). Open follow-ups: not tried in a browser, the picker lists the newest 500 items only (search covers that list), a collection created with items shows the right count but no type icons until the refresh, the dialogs and cards are not unit tested (components are not tested here), and the new actions have no rate limit.
