@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Star } from "lucide-react";
 
+import CollectionCardMenu from "@/components/dashboard/CollectionCardMenu";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import { DASHBOARD_CARD_CLASS } from "@/lib/card-styles";
 import { formatShortDate } from "@/lib/format";
@@ -16,13 +17,14 @@ export default function CollectionCard({ collection, index = 0 }: CollectionCard
   const type = collection.primaryType;
 
   return (
-    <Link
-      href={`/collections/${collection.id}`}
+    // The title link stretches over the whole card, so a click anywhere goes to the collection;
+    // the menu sits above it (relative z-10) and keeps its clicks to itself.
+    <div
       style={{
         ...(type ? { borderLeftColor: type.color } : null),
         animationDelay: `${index * 60}ms`,
       }}
-      className={`${DASHBOARD_CARD_CLASS} group flex flex-col gap-3 border-l-[3px]`}
+      className={`${DASHBOARD_CARD_CLASS} group relative flex flex-col gap-3 border-l-[3px]`}
     >
       <div className="flex items-start justify-between">
         <div
@@ -31,12 +33,17 @@ export default function CollectionCard({ collection, index = 0 }: CollectionCard
         >
           <ItemTypeIcon iconName={type?.icon} className="size-4" />
         </div>
-        {collection.isFavorite && (
-          <Star className="size-4 fill-favorite text-favorite" aria-label="Favorite" />
-        )}
+        <div className="relative z-10 flex items-center gap-1">
+          {collection.isFavorite && <Star className="size-4 fill-favorite text-favorite" aria-label="Favorite" />}
+          <CollectionCardMenu collection={collection} />
+        </div>
       </div>
       <div className="min-w-0">
-        <h3 className="truncate font-heading font-medium">{collection.name}</h3>
+        <h3 className="truncate font-heading font-medium">
+          <Link href={`/collections/${collection.id}`} className="after:absolute after:inset-0 after:rounded-xl">
+            {collection.name}
+          </Link>
+        </h3>
         <p className="line-clamp-2 text-sm text-muted-foreground">{collection.description}</p>
       </div>
       <div className="mt-auto flex items-center justify-between text-xs text-muted-foreground">
@@ -52,6 +59,6 @@ export default function CollectionCard({ collection, index = 0 }: CollectionCard
         </div>
       </div>
       <p className="text-xs text-muted-foreground">Updated {formatShortDate(collection.updatedAt)}</p>
-    </Link>
+    </div>
   );
 }

@@ -133,3 +133,31 @@ export async function createCollection(
     types: [],
   };
 }
+
+/**
+ * Updates the name and description of one of the user's collections. Null when it does not exist
+ * or belongs to someone else.
+ */
+export async function updateCollection(
+  userId: string,
+  id: string,
+  input: { name: string; description: string | null },
+): Promise<DashboardCollection | null> {
+  // userId in the filter, so another user's collection is never touched.
+  const { count } = await prisma.collection.updateMany({
+    where: { id, userId },
+    data: { name: input.name, description: input.description },
+  });
+  if (count === 0) return null;
+  return getCollectionById(userId, id);
+}
+
+/**
+ * Deletes one of the user's collections. Only the collection and its links to items go (the links
+ * cascade); the items themselves stay and simply stop being in it. False when it does not exist
+ * or belongs to someone else.
+ */
+export async function deleteCollection(userId: string, id: string): Promise<boolean> {
+  const { count } = await prisma.collection.deleteMany({ where: { id, userId } });
+  return count > 0;
+}
