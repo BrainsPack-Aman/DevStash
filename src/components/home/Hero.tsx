@@ -53,9 +53,6 @@ function HeroText({ headlines, onOpen }: { headlines: string[]; onOpen: () => bo
           See how it works
         </a>
       </div>
-      <p className="mt-5 text-sm text-muted-foreground">
-        Early preview: adding your own items is coming soon.
-      </p>
     </div>
   );
 }

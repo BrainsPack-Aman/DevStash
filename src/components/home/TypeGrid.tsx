@@ -1,7 +1,6 @@
 import { cn } from "cn";
 
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
-import ComingSoon from "@/components/home/ComingSoon";
 import Reveal from "@/components/home/Reveal";
 import SectionHeading from "@/components/home/SectionHeading";
 import { ITEM_TYPES, TYPE_DETAILS, TYPE_SECTION_TEXT } from "@/lib/home-content";
@@ -28,12 +27,6 @@ function TypeCard({ type, index }: { type: (typeof ITEM_TYPES)[number]; index: n
       <div className="space-y-3">
         <h3 className={cn("heading w-fit rounded-md px-2 text-2xl", style.label)}>{type.name}s</h3>
         <p>{detail?.description}</p>
-        {detail?.comingSoon && (
-          // Inverted tags need a light surface behind them on the dark cards.
-          <div className="w-fit rounded-lg bg-background p-1 text-foreground">
-            <ComingSoon />
-          </div>
-        )}
       </div>
       <span className="flex size-20 shrink-0 items-center justify-center rounded-full border border-edge bg-background transition-transform duration-300 group-hover:scale-110 group-hover:rotate-12 motion-reduce:transition-none">
         <span style={itemColorVar(type.color)} className="text-item">
