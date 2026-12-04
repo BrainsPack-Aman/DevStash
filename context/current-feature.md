@@ -1,33 +1,20 @@
-# Current Feature: Settings Page
+# Current Feature
 
-<!-- A protected /settings page that takes over the profile's Account actions -->
+<!-- feature name and short description -->
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-In Progress
+Not Started
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
-- Add a `/settings` page in the signed-in app (inside the `(app)` route group, so it shares the dashboard shell)
-- `/settings` is protected: signed-out visitors are sent to sign-in (add it to the proxy matcher)
-- Add a "Settings" link to the user icon dropdown at the bottom of the sidebar, pointing to `/settings`
-- Move the Account section from `/profile` to `/settings`: the password actions (change password, or set password for GitHub-only accounts) and Delete account
-- `/profile` no longer shows the Account section; it keeps the user info and usage stats
-- Moved actions work exactly as before (same server actions, validation, rate limits and emails)
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- The profile's Account section (`src/app/(app)/profile/page.tsx`) holds `ChangePasswordForm`, `SetPasswordForm` and `DeleteAccountDialog` (`src/components/profile/`); move their use to the new page, and move or keep the components in a place that fits (a `settings` folder is optional)
-- "Forgot password" in the request is taken to mean the password actions in that section (change/set password); the separate `/forgot-password` email flow is a public auth page and stays where it is. Confirm if something else was meant
-- Sidebar dropdown lives in `src/components/dashboard/SidebarUser.tsx`; the proxy matcher is in `src/proxy.ts`
-- Update `CLAUDE.md` structure notes (Profile paragraph, protected routes) for the move
-- Add a loading state if other `(app)` pages use one, and keep existing tests passing
 
 ## History
 
@@ -92,3 +79,5 @@ In Progress
 - **Collection actions (edit, delete, favorite):** `/collections/[id]` has favorite, edit and delete icon buttons (`CollectionActions.tsx`). Edit opens `EditCollectionDialog.tsx` (name and description, same rules as create via `updateCollectionSchema`), delete opens `DeleteCollectionDialog.tsx` (an alert dialog saying the items are kept) and returns to `/collections` afterwards. Collection cards (`/collections` and the dashboard) have a 3-dots menu (`CollectionCardMenu.tsx`) with Favorite, Edit and Delete; the card is now a container with a stretched title link, so a click anywhere else opens the collection and the menu does not navigate. `updateCollection` and `deleteCollection` server actions (`src/actions/collections.ts`) take the owner from the session; the db helpers filter by `userId` (`updateMany`/`deleteMany`), and deleting a collection removes only the collection and its `ItemCollection` links (cascade), never the items. Favorite is a placeholder and does nothing yet. No migration. Unit tested (676 tests in total). Open follow-ups: not tried in a browser, the favorite button and menu item do nothing, the dialogs are not unit tested (components are not tested here), a collection deleted this session still shows in the pickers and sidebar until the refresh arrives, and the update/delete actions have no rate limit.
 
 - **Add and remove items in collections:** An item can now be put in a collection from the collection's side. The New collection dialog (`NewCollectionDialog.tsx`) has an optional, searchable "Items" checklist (`ItemPicker.tsx`, loaded with the `getItemOptions` action when the dialog opens) and sends `itemIds` to `POST /api/collections` (`createCollectionSchema` takes de-duplicated `itemIds`, at most 500; `updateCollectionSchema` stays name and description only). `/collections/[id]` has an "Add items" button (`AddItemsDialog.tsx`, lists only items not in the collection) and each item card has a small remove button (`CollectionItemCard.tsx`, no confirmation, hides the card at once and refreshes). Server actions `addItemsToCollection`, `removeItemFromCollection` and `getItemOptions` (`src/actions/collections.ts`) take the owner from the session; the db helpers in `src/lib/db/collections.ts` (`createCollection` with items, `addItemsToCollection` with `skipDuplicates`, `removeItemFromCollection`, `listItemOptions`) keep only the user's own items, check the collection belongs to the user, touch `updatedAt`, and removing deletes only the `ItemCollection` link, never the item. No migration. Unit tested (703 tests in total). Open follow-ups: not tried in a browser, the picker lists the newest 500 items only (search covers that list), a collection created with items shows the right count but no type icons until the refresh, the dialogs and cards are not unit tested (components are not tested here), and the new actions have no rate limit.
+
+- **Settings page:** Added `/settings` (`src/app/(app)/settings/page.tsx`), protected by the proxy (`/settings/:path*` in the matcher, `SETTINGS_PATH` in `src/lib/auth-routes.ts`) and reached from a new "Settings" item in the sidebar's user menu (`SidebarUser.tsx`, both the expanded and the collapsed sidebar). The Account section moved there from `/profile`: Change password (or Set password for GitHub-only accounts) and Delete account, using the same components (`src/components/profile/`) and server actions. `/profile` now shows only the user info and usage stats. `setPassword` revalidates `/settings` instead of `/profile`. The request's "forgot password" was read as the change/set password actions; the public `/forgot-password` flow is unchanged. `CLAUDE.md` updated. No migration. Unit tested (703 tests in total). Open follow-ups: not tried in a browser, the profile page has no link to settings besides the sidebar menu, and the page components are not unit tested (components are not tested here).
