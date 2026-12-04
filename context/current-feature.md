@@ -1,20 +1,35 @@
-# Current Feature
+# Current Feature: Favorites Page
 
-<!-- feature name and short description -->
+<!-- A /favorites page listing favorited items and collections in a compact, dev-focused list (spec: context/features/favorites-spec.md) -->
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-Not Started
+In Progress
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
+- Add a star icon button to the TopBar that links to `/favorites`
+- Create a protected `/favorites` route (add it to the proxy matcher)
+- Fetch all of the signed-in user's favorited items and collections
+- Show a compact list, VS Code/terminal style, not cards: each row has a type icon, title, type badge and date added
+- Separate sections for items and collections, each with a count
+- Clicking an item opens the ItemDrawer; clicking a collection goes to `/collections/[id]`
+- Show an empty state when there are no favorites
+- Sort by most recently favorited (`updatedAt`)
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- UI style: monospace or semi-monospace font, minimal padding and high density, subtle hover states, no cards or heavy borders, clean lines only
+- `isFavorite` already exists on `Item` and `Collection`, but nothing sets it yet (the Favorite buttons on items and collections are placeholders), so the page will be empty until favoriting is built; seed or edit data to try it
+- Items need the drawer: wrap the page in `ItemDrawerProvider` like the collection page; reuse per-user queries that take the session user id (`requireUserId`)
+- Collections have no "date favorited" field, so "date added" and the sort use `updatedAt`, as the spec says
+- Add `/favorites/:path*` to the proxy matcher and note the page in `CLAUDE.md`
 
 ## History
 

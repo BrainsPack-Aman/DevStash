@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { prisma } = vi.hoisted(() => {
   const prisma = {
-    collection: { create: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
+    collection: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+    itemType: { findMany: vi.fn() },
+    $queryRaw: vi.fn(),
     item: { findMany: vi.fn() },
     itemCollection: { createMany: vi.fn(), deleteMany: vi.fn() },
     $transaction: vi.fn(),
@@ -15,6 +17,7 @@ vi.mock("@/lib/prisma", () => ({ prisma }));
 import {
   addItemsToCollection,
   createCollection,
+  getFavoriteCollections,
   listItemOptions,
   removeItemFromCollection,
 } from "./collections";
@@ -134,5 +137,34 @@ describe("listItemOptions", () => {
     prisma.collection.findFirst.mockResolvedValue(null);
     expect(await listItemOptions("u1", "c9")).toBeNull();
     expect(prisma.item.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("getFavoriteCollections", () => {
+  it("asks only for the user's favorite collections, most recently updated first", async () => {
+    prisma.collection.findMany.mockResolvedValue([]);
+
+    expect(await getFavoriteCollections("u1")).toEqual([]);
+    expect(prisma.collection.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { isFavorite: true, userId: "u1" }, orderBy: { updatedAt: "desc" } }),
+    );
+  });
+
+  it("returns the collection with its item count", async () => {
+    prisma.collection.findMany.mockResolvedValue([
+      {
+        id: "c1",
+        name: "React",
+        description: null,
+        isFavorite: true,
+        updatedAt: new Date("2026-01-01T00:00:00Z"),
+        defaultType: null,
+      },
+    ]);
+    prisma.$queryRaw.mockResolvedValue([{ collectionId: "c1", itemTypeId: "t1", count: 2 }]);
+    prisma.itemType.findMany.mockResolvedValue([{ id: "t1", name: "snippet", icon: "Code", color: "#fff" }]);
+
+    const [collection] = await getFavoriteCollections("u1");
+    expect(collection).toMatchObject({ id: "c1", isFavorite: true, itemCount: 2 });
   });
 });

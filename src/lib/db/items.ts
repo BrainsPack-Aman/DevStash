@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import type { DashboardItem, ItemDetail, ItemType } from "@/types/dashboard";
+import type { DashboardItem, FavoriteItem, ItemDetail, ItemType } from "@/types/dashboard";
 
 export const RECENT_ITEMS_LIMIT = 10;
 /** The most items one list (a type's page, the pinned items) loads; the newest come first. */
@@ -70,6 +70,22 @@ export async function getPinnedItems(userId: string): Promise<DashboardItem[]> {
 
 export async function getRecentItems(userId: string, limit = RECENT_ITEMS_LIMIT): Promise<DashboardItem[]> {
   return (await findItems(userId, {}, limit)).map((row) => toDashboardItem(row, true));
+}
+
+/** The user's favorite items, most recently updated first (at most `ITEM_LIST_LIMIT`). */
+export async function getFavoriteItems(userId: string): Promise<FavoriteItem[]> {
+  const rows = await prisma.item.findMany({
+    where: { userId, isFavorite: true },
+    orderBy: { updatedAt: "desc" },
+    take: ITEM_LIST_LIMIT,
+    select: { id: true, title: true, updatedAt: true, itemType: { select: { name: true, icon: true, color: true } } },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    type: row.itemType,
+    updatedAt: row.updatedAt.toISOString(),
+  }));
 }
 
 const itemDetailSelect = {

@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { FolderPlus, Menu, Plus, Search } from "lucide-react";
+import Link from "next/link";
+import { FolderPlus, Menu, Plus, Search, Star } from "lucide-react";
 
 import Logo from "@/components/dashboard/Logo";
 import NewCollectionDialog from "@/components/dashboard/NewCollectionDialog";
 import NewItemDialog from "@/components/dashboard/NewItemDialog";
 import ThemeSelector from "@/components/dashboard/ThemeSelector";
 import ThemeToggle from "@/components/dashboard/ThemeToggle";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { FAVORITES_PATH } from "@/lib/auth-routes";
 import { Input } from "@/components/ui/input";
 
 interface TopBarProps {
@@ -38,6 +40,14 @@ export default function TopBar({ onOpenMobileSidebar }: TopBarProps) {
         <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-2">
           <ThemeSelector />
           <ThemeToggle />
+          <Link
+            href={FAVORITES_PATH}
+            aria-label="Favorites"
+            title="Favorites"
+            className={buttonVariants({ variant: "ghost", size: "icon" })}
+          >
+            <Star />
+          </Link>
           <Button
             variant="outline"
             size="icon"

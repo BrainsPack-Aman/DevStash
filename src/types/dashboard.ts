@@ -92,3 +92,12 @@ export interface ItemOption {
   title: string;
   type: { name: string; icon: string; color: string };
 }
+
+/** One favorited item, as a row of the favorites page. */
+export interface FavoriteItem {
+  id: string;
+  title: string;
+  type: { name: string; icon: string; color: string };
+  /** When the item was last changed, which is when it was favorited as far as we know. */
+  updatedAt: string;
+}
