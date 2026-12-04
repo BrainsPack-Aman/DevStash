@@ -102,3 +102,23 @@ export async function getCollectionStats(userId: string): Promise<{
   ]);
   return { totalCollections, favoriteCollections };
 }
+
+/** Creates a collection owned by the user; a new collection holds no items yet. */
+export async function createCollection(
+  userId: string,
+  input: { name: string; description: string | null },
+): Promise<DashboardCollection> {
+  const collection = await prisma.collection.create({
+    data: { userId, name: input.name, description: input.description },
+  });
+  return {
+    id: collection.id,
+    name: collection.name,
+    description: collection.description ?? "",
+    isFavorite: collection.isFavorite,
+    itemCount: 0,
+    updatedAt: collection.updatedAt.toISOString(),
+    primaryType: null,
+    types: [],
+  };
+}

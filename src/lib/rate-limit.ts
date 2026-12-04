@@ -12,6 +12,7 @@ export const RATE_LIMITS = {
   linkMetadata: { attempts: 30, window: "1 m" },
   aiSuggest: { attempts: 10, window: "1 m" },
   upload: { attempts: 20, window: "10 m" },
+  createCollection: { attempts: 20, window: "10 m" },
   download: { attempts: 120, window: "1 m" },
 } as const;
 

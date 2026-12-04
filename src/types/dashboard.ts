@@ -1,3 +1,4 @@
+import type { FieldErrors } from "@/types/auth";
 export interface CurrentUser {
   id: string;
   name: string;
@@ -79,3 +80,8 @@ export interface ItemDetail extends DashboardItem {
   updatedAt: string;
   collections: { id: string; name: string }[];
 }
+
+/** Body of every POST /api/collections response. */
+export type CreateCollectionResponse =
+  | { success: true; data: DashboardCollection }
+  | { success: false; error: string; fieldErrors?: FieldErrors; rateLimited?: boolean };

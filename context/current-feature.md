@@ -1,20 +1,30 @@
-# Current Feature
+# Current Feature: Collection Create
 
-<!-- feature name and short description -->
+A "New collection" button in the top bar opens a modal to create a user-scoped collection with a name and description.
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-Not Started
+In Progress
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
+- "New collection" button in the top bar opens a modal (name required, description optional)
+- Collections are user-scoped: the owner always comes from the session
+- `createCollection` in `src/lib/db/collections.ts`; lists are still fetched in server components via `lib/db`
+- `POST /api/collections` for the client-side call, with auth, rate limit and Zod validation
+- Toast on success and on failure
+- After saving, the sidebar, dashboard cards and stats show the new collection (`router.refresh()`)
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Follows the item patterns, but the client calls an API route (not a server action), as requested.
+- `Collection.description` already exists in the schema, so no migration is needed.
 
 ## History
 
