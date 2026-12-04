@@ -98,6 +98,11 @@ export function getAllCollections(userId: string): Promise<DashboardCollection[]
   return findCollections(userId);
 }
 
+/** The user's favorite collections, most recently updated first. */
+export function getFavoriteCollections(userId: string): Promise<DashboardCollection[]> {
+  return findCollections(userId, undefined, { isFavorite: true });
+}
+
 /** One of the user's collections, or null when it does not exist or belongs to someone else. */
 export async function getCollectionById(userId: string, id: string): Promise<DashboardCollection | null> {
   const [collection] = await findCollections(userId, 1, { id });

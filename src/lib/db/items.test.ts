@@ -5,6 +5,7 @@ import {
   createItem,
   updateItem,
   getItemById,
+  getFavoriteItems,
   getItemFile,
   getItemsByType,
   getPinnedItems,
@@ -273,5 +274,34 @@ describe("updateItem collections", () => {
 
     expect(await updateItem("u1", "item-1", { ...fields, collectionIds: ["c1"] })).toBeNull();
     expect(tx.item.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("getFavoriteItems", () => {
+  it("lists only the user's favorites, most recently updated first", async () => {
+    prisma.item.findMany.mockResolvedValue([
+      {
+        id: "i1",
+        title: "Hook",
+        updatedAt: new Date("2026-02-01T00:00:00Z"),
+        itemType: { name: "snippet", icon: "Code", color: "#fff" },
+      },
+    ]);
+
+    expect(await getFavoriteItems("u1")).toEqual([
+      {
+        id: "i1",
+        title: "Hook",
+        type: { name: "snippet", icon: "Code", color: "#fff" },
+        updatedAt: "2026-02-01T00:00:00.000Z",
+      },
+    ]);
+    expect(prisma.item.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "u1", isFavorite: true },
+        orderBy: { updatedAt: "desc" },
+        take: ITEM_LIST_LIMIT,
+      }),
+    );
   });
 });
