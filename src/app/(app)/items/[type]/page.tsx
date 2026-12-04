@@ -8,11 +8,13 @@ import ItemCard from "@/components/dashboard/ItemCard";
 import { ItemDrawerProvider } from "@/components/dashboard/ItemDrawer";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import { itemColorVar, itemTintStyle } from "@/lib/item-type-colors";
+import { requireUserId } from "@/lib/session-user";
 import { getItemsByType, getSystemItemTypeBySlug } from "@/lib/db/items";
 
 async function ItemsOfType({ slug }: { slug: string }) {
   await connection();
-  const [type, items] = await Promise.all([getSystemItemTypeBySlug(slug), getItemsByType(slug)]);
+  const userId = await requireUserId();
+  const [type, items] = await Promise.all([getSystemItemTypeBySlug(slug), getItemsByType(userId, slug)]);
   // Any other slug is not an item type.
   if (!type) notFound();
 
@@ -46,7 +48,7 @@ async function ItemsOfType({ slug }: { slug: string }) {
       ) : slug === "files" ? (
         // Files read like a drive: one row per file, not a grid of cards.
         <ul className="flex flex-col gap-2">
-          <CreatedItemCards existingIds={items.map((item) => item.id)} typeName={type.name} asRows />
+          <CreatedItemCards existingIds={items.map((item) => item.id)} typeName={type.name} variant="row" />
           {items.map((item, index) => (
             <FileRow key={item.id} item={item} index={index} />
           ))}

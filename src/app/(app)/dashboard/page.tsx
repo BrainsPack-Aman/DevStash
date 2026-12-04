@@ -10,29 +10,30 @@ import StatsCards from "@/components/dashboard/StatsCards";
 import TypingHeading from "@/components/dashboard/TypingHeading";
 import { getCollectionStats, getRecentCollections } from "@/lib/db/collections";
 import { getItemStats, getPinnedItems, getRecentItems } from "@/lib/db/items";
+import { requireUserId } from "@/lib/session-user";
 import { currentUser } from "@/lib/mock-data";
 import { getWelcomeMessages } from "@/lib/welcome-messages";
 
 // Shared by the heading and the stats cards, so a request counts only once.
-const getDashboardStats = cache(async () => {
-  const [itemStats, collectionStats] = await Promise.all([getItemStats(), getCollectionStats()]);
+const getDashboardStats = cache(async (userId: string) => {
+  const [itemStats, collectionStats] = await Promise.all([getItemStats(userId), getCollectionStats(userId)]);
   return { ...itemStats, ...collectionStats };
 });
 
 async function WelcomeHeading({ firstName }: { firstName: string }) {
   await connection();
-  const stats = await getDashboardStats();
+  const stats = await getDashboardStats(await requireUserId());
   return <TypingHeading messages={getWelcomeMessages(firstName, stats)} />;
 }
 
 async function DashboardStatsCards() {
   await connection();
-  return <StatsCards stats={await getDashboardStats()} />;
+  return <StatsCards stats={await getDashboardStats(await requireUserId())} />;
 }
 
 async function RecentCollections() {
   await connection();
-  const recentCollections = await getRecentCollections();
+  const recentCollections = await getRecentCollections(await requireUserId());
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {recentCollections.map((collection, index) => (
@@ -44,7 +45,7 @@ async function RecentCollections() {
 
 async function PinnedItems() {
   await connection();
-  const pinnedItems = await getPinnedItems();
+  const pinnedItems = await getPinnedItems(await requireUserId());
   if (pinnedItems.length === 0) return null;
 
   return (
@@ -60,7 +61,7 @@ async function PinnedItems() {
 
 async function RecentItems() {
   await connection();
-  const recentItems = await getRecentItems();
+  const recentItems = await getRecentItems(await requireUserId());
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
       <CreatedItemCards existingIds={recentItems.map((item) => item.id)} />

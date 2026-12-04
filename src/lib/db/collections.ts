@@ -3,12 +3,9 @@ import type { CollectionTypeSummary, DashboardCollection } from "@/types/dashboa
 
 export const RECENT_COLLECTIONS_LIMIT = 6;
 
-// No auth yet: the dashboard shows the seeded demo user's data.
-const DEMO_USER_EMAIL = "demo@devstash.io";
-
-async function findCollections(limit?: number): Promise<DashboardCollection[]> {
+async function findCollections(userId: string, limit?: number): Promise<DashboardCollection[]> {
   const collections = await prisma.collection.findMany({
-    where: { user: { email: DEMO_USER_EMAIL } },
+    where: { userId },
     orderBy: { updatedAt: "desc" },
     take: limit,
     include: {
@@ -57,21 +54,22 @@ async function findCollections(limit?: number): Promise<DashboardCollection[]> {
 }
 
 export function getRecentCollections(
+  userId: string,
   limit = RECENT_COLLECTIONS_LIMIT,
 ): Promise<DashboardCollection[]> {
-  return findCollections(limit);
+  return findCollections(userId, limit);
 }
 
 // Every collection, most recently updated first (the sidebar splits favorites from the rest).
-export function getAllCollections(): Promise<DashboardCollection[]> {
-  return findCollections();
+export function getAllCollections(userId: string): Promise<DashboardCollection[]> {
+  return findCollections(userId);
 }
 
-export async function getCollectionStats(): Promise<{
+export async function getCollectionStats(userId: string): Promise<{
   totalCollections: number;
   favoriteCollections: number;
 }> {
-  const where = { user: { email: DEMO_USER_EMAIL } };
+  const where = { userId };
   const [totalCollections, favoriteCollections] = await Promise.all([
     prisma.collection.count({ where }),
     prisma.collection.count({ where: { ...where, isFavorite: true } }),

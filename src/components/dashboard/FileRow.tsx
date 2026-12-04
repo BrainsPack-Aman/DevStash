@@ -1,21 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Download, File, FileCode, FileJson, FileSpreadsheet, FileText, type LucideIcon } from "lucide-react";
+import { Download } from "lucide-react";
 import { toast } from "sonner";
 
+import FileTypeIcon from "@/components/dashboard/FileTypeIcon";
 import { useIsCreatedHere } from "@/components/dashboard/CreatedItems";
 import { useIsItemDeleted, useOpenItem } from "@/components/dashboard/ItemDrawer";
 import { Button } from "@/components/ui/button";
 import { downloadItemFile } from "@/lib/download-file";
-import { fileIconName, type FileIconName } from "@/lib/file-icons";
 import { formatBytes } from "@/lib/file-types";
 import { formatShortDate } from "@/lib/format";
 import { itemTintStyle } from "@/lib/item-type-colors";
 import { ITEM_TOASTER_ID } from "@/lib/toaster";
 import type { DashboardItem } from "@/types/dashboard";
-
-const ICONS: Record<FileIconName, LucideIcon> = { FileText, FileJson, FileSpreadsheet, FileCode, File };
 
 /** One file as a row of the Files list: icon, name, size, date and a download button. */
 export default function FileRow({ item, index = 0 }: { item: DashboardItem; index?: number }) {
@@ -27,7 +25,6 @@ export default function FileRow({ item, index = 0 }: { item: DashboardItem; inde
   if (isDeleted) return null;
 
   const name = item.fileName ?? item.title;
-  const Icon = ICONS[fileIconName(item.fileFormat)];
 
   async function download(event: React.MouseEvent) {
     // The row opens the drawer; the button only downloads.
@@ -64,7 +61,7 @@ export default function FileRow({ item, index = 0 }: { item: DashboardItem; inde
           className="text-item flex size-10 shrink-0 items-center justify-center rounded-md"
           style={itemTintStyle(item.type.color)}
         >
-          <Icon className="size-5" aria-hidden />
+          <FileTypeIcon format={item.fileFormat} className="size-5" />
         </span>
         <div className="min-w-0">
           <p className="truncate font-heading font-medium" title={name}>

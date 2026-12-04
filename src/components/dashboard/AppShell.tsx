@@ -28,11 +28,14 @@ export default async function AppShell({ children }: { children: React.ReactNode
   await connection();
   // The proxy already turns signed-out visitors away; this also gives the user.
   const session = await auth();
-  if (!session?.user?.email) {
+  if (!session?.user?.email || !session.user.id) {
     redirect(SIGN_IN_PATH);
   }
   const { name, email, image } = session.user;
-  const [itemTypes, collections] = await Promise.all([getSystemItemTypes(), getAllCollections()]);
+  const [itemTypes, collections] = await Promise.all([
+    getSystemItemTypes(session.user.id),
+    getAllCollections(session.user.id),
+  ]);
   const initialCollapsed = cookieStore.get(SIDEBAR_COLLAPSED_COOKIE)?.value === "true";
   const initialSectionsOpen = Object.fromEntries(
     SIDEBAR_SECTION_KEYS.map((key) => [key, cookieStore.get(sidebarSectionCookie(key))?.value !== "false"]),
