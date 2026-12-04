@@ -16,6 +16,7 @@ describe("isGuestOnlyPath", () => {
       "/verify-email",
       "/dashboard",
       "/profile",
+      "/settings",
       "/sign-in-help",
     ]) {
       expect(isGuestOnlyPath(path)).toBe(false);

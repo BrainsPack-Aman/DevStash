@@ -90,7 +90,7 @@ export async function setPassword(
     return { success: false, error: "This account already has a password. Use Change password." };
   }
   // The page shows Change password from now on.
-  revalidatePath("/profile");
+  revalidatePath("/settings");
   return { success: true };
 }
 
