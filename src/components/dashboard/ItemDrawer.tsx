@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Copy, Pencil, Pin, Star } from "lucide-react";
 
 import CodeEditor from "@/components/dashboard/CodeEditor";
+import FileAttachment from "@/components/dashboard/FileAttachment";
 import DeleteItemDialog from "@/components/dashboard/DeleteItemDialog";
 import MarkdownEditor from "@/components/dashboard/MarkdownEditor";
 import ItemEditForm from "@/components/dashboard/ItemEditForm";
@@ -230,6 +231,12 @@ function ItemDetails({
             >
               {item.url}
             </a>
+          </Section>
+        )}
+
+        {item.fileKind && (
+          <Section title={item.fileKind === "image" ? "Image" : "File"}>
+            <FileAttachment item={item} />
           </Section>
         )}
 

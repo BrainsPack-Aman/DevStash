@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createItem } from "@/lib/db/items";
+import { createItem, getItemFile } from "@/lib/db/items";
 
 // A stand-in for the database: `$transaction` runs its callback against `tx`. Built with
 // `vi.hoisted` because `vi.mock` runs before the rest of the file.
@@ -12,6 +12,7 @@ const { tx, prisma } = vi.hoisted(() => {
   };
   const prisma = {
     itemType: { findFirst: vi.fn() },
+    item: { findFirst: vi.fn() },
     user: { findUnique: vi.fn() },
     // The second argument (the timeouts) is only inspected by a test, so it is not named here.
     $transaction: vi.fn((...args: [run: (client: typeof tx) => unknown, options?: unknown]) => args[0](tx)),
@@ -45,6 +46,9 @@ const row = {
   updatedAt: new Date("2026-12-03"),
   fileName: null,
   fileSize: null,
+  fileFormat: null,
+  fileMimeType: null,
+  fileResourceType: null,
   itemType: { name: "Snippet", icon: "Code", color: "#3b82f6" },
   tags: [{ tag: { name: "react" } }],
   collections: [],
@@ -120,5 +124,33 @@ describe("createItem", () => {
 
     expect(tx.aiDraft.updateMany).toHaveBeenCalled();
     expect(tx.user.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("getItemFile", () => {
+  it("queries by item and owner and returns the stored reference", async () => {
+    prisma.item.findFirst.mockResolvedValue({
+      filePublicId: "devstash/files/u1/a.pdf",
+      fileResourceType: "raw",
+      fileFormat: "pdf",
+      fileMimeType: "application/pdf",
+      fileName: "a.pdf",
+    });
+
+    expect(await getItemFile("u1", "i1")).toEqual({
+      publicId: "devstash/files/u1/a.pdf",
+      resourceType: "raw",
+      format: "pdf",
+      mimeType: "application/pdf",
+      fileName: "a.pdf",
+    });
+    expect(prisma.item.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ id: "i1", userId: "u1" }) }),
+    );
+  });
+
+  it("is null when the item has no file", async () => {
+    prisma.item.findFirst.mockResolvedValue(null);
+    expect(await getItemFile("u1", "i1")).toBeNull();
   });
 });

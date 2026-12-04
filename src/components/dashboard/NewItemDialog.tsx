@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
-import { createItem, fetchLinkMetadata, suggestItemDetails } from "@/actions/items";
+import { createFileItem, createItem, fetchLinkMetadata, suggestItemDetails } from "@/actions/items";
 import { useAddCreatedItem } from "@/components/dashboard/CreatedItems";
+import FileUpload, { discardUpload } from "@/components/dashboard/FileUpload";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -32,7 +33,8 @@ import {
   type SmartValues,
 } from "@/lib/item-guess";
 import { isAiExhausted, markAiExhausted } from "@/lib/ai-session";
-import { ITEM_LIMITS, NEW_ITEM_TYPES, parseTags, type NewItemTypeValue } from "@/lib/item-schemas";
+import { ITEM_LIMITS, NEW_ITEM_TYPES, parseTags, UPLOAD_ITEM_TYPES, type NewItemTypeValue } from "@/lib/item-schemas";
+import type { UploadedFile, UploadKind } from "@/lib/file-types";
 import { safeAction } from "@/lib/safe-action";
 import { ITEM_TOASTER_ID } from "@/lib/toaster";
 import type { FieldErrors } from "@/types/auth";
@@ -66,6 +68,9 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
   // screen; the ref below is what the timers check, since they must not read a stale value.
   const [aiStoppedShown, setAiStoppedShown] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
+  // Set when the type is File or Image: the paste box is replaced by an upload area.
+  const [uploadKind, setUploadKind] = useState<UploadKind | null>(null);
+  const [upload, setUpload] = useState<UploadedFile | null>(null);
   const [pending, startTransition] = useTransition();
 
   const guessTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -197,7 +202,31 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
     });
   }
 
+  /** Throws away an upload that was never saved with an item. */
+  function dropUpload() {
+    if (upload) discardUpload(upload.publicId);
+    setUpload(null);
+  }
+
+  function chooseUploadKind(kind: UploadKind) {
+    if (kind === uploadKind) return;
+    dropUpload();
+    setUploadKind(kind);
+    setErrors({});
+  }
+
+  function handleUploaded(file: UploadedFile | null) {
+    setUpload(file);
+    setErrors({});
+    // A new upload suggests its name as the title, unless the user already typed one.
+    if (file && !values.title.trim()) setField("title", file.fileName.replace(/\.[^.]+$/, ""));
+  }
+
   function chooseType(type: NewItemTypeValue) {
+    if (uploadKind) {
+      dropUpload();
+      setUploadKind(null);
+    }
     setState((previous) => ({
       values: { ...previous.values, type },
       sources: { ...previous.sources, type: "user" },
@@ -219,6 +248,8 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
     rulesGuess.current = null;
     pageInfo.current = null;
     setPasted("");
+    setUploadKind(null);
+    setUpload(null);
     setState(EMPTY_STATE);
     setFetching(false);
     setAiBusy(false);
@@ -227,6 +258,36 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (uploadKind) {
+      if (!upload) {
+        setErrors({ file: "Upload a file first." });
+        return;
+      }
+      const uploaded = upload;
+      startTransition(async () => {
+        const result = await safeAction(() =>
+          createFileItem({
+            kind: uploaded.kind,
+            publicId: uploaded.publicId,
+            title: values.title,
+            description: values.description,
+            tags: parseTags(values.tags),
+          }),
+        );
+        if (!result.success) {
+          setErrors(result.fieldErrors ?? {});
+          toast.error(result.error, { toasterId: ITEM_TOASTER_ID });
+          return;
+        }
+        toast.success("Item created.", { toasterId: ITEM_TOASTER_ID });
+        onOpenChange(false);
+        reset();
+        addCreatedItem(result.data);
+        router.refresh();
+      });
+      return;
+    }
+
     if (tooLarge) return;
     const isLink = values.type === "link";
 
@@ -268,6 +329,8 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
       onOpenChange={(next) => {
         // Keep the dialog up while the request is running.
         if (pending) return;
+        // Closing without saving: the uploaded file would be left behind, so remove it.
+        if (!next) dropUpload();
         onOpenChange(next);
       }}
     >
@@ -281,6 +344,13 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
         </DialogHeader>
 
         <form onSubmit={submit} className="grid gap-4">
+          {uploadKind && (
+            <Field label={uploadKind === "image" ? "Image" : "File"} htmlFor="new-item-file" error={errors.file ?? errors.publicId}>
+              <FileUpload kind={uploadKind} value={upload} onChange={handleUploaded} disabled={pending} />
+            </Field>
+          )}
+
+          {!uploadKind && (<>
           <Field
             label="Paste a link or snippet"
             htmlFor="new-item-paste"
@@ -334,6 +404,8 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
             </div>
           )}
 
+          </>)}
+
           <div className="space-y-1.5">
             <p className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
               Type
@@ -345,10 +417,23 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
                   key={option.value}
                   type="button"
                   size="sm"
-                  variant={option.value === values.type ? "default" : "outline"}
+                  variant={!uploadKind && option.value === values.type ? "default" : "outline"}
                   role="radio"
-                  aria-checked={option.value === values.type}
+                  aria-checked={!uploadKind && option.value === values.type}
                   onClick={() => chooseType(option.value)}
+                >
+                  {option.label}
+                </Button>
+              ))}
+              {UPLOAD_ITEM_TYPES.map((option) => (
+                <Button
+                  key={option.value}
+                  type="button"
+                  size="sm"
+                  variant={uploadKind === option.value ? "default" : "outline"}
+                  role="radio"
+                  aria-checked={uploadKind === option.value}
+                  onClick={() => chooseUploadKind(option.value)}
                 >
                   {option.label}
                 </Button>
@@ -380,7 +465,7 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
             />
           </Field>
 
-          {config.language && (
+          {!uploadKind && config.language && (
             <Field label="Language" htmlFor="new-item-language" error={errors.language} source={sourceOf("language")}>
               <Input
                 id="new-item-language"
@@ -412,7 +497,7 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
 
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" disabled={pending} />}>Cancel</DialogClose>
-            <Button type="submit" disabled={pending || tooLarge || !values.title.trim()}>
+            <Button type="submit" disabled={pending || tooLarge || !values.title.trim() || (uploadKind !== null && !upload)}>
               {pending ? "Creating…" : "Create item"}
             </Button>
           </DialogFooter>

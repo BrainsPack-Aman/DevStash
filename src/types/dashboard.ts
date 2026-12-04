@@ -65,6 +65,10 @@ export interface DashboardItem {
 export interface ItemDetail extends DashboardItem {
   fileName: string | null;
   fileSize: number | null;
+  fileFormat: string | null;
+  fileMimeType: string | null;
+  /** "image" or "file" when the item has a stored upload, else null. */
+  fileKind: "image" | "file" | null;
   updatedAt: string;
   collections: { id: string; name: string }[];
 }

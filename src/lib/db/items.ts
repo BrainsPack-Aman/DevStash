@@ -63,6 +63,9 @@ const itemDetailSelect = {
   ...itemSelect,
   fileName: true,
   fileSize: true,
+  fileFormat: true,
+  fileMimeType: true,
+  fileResourceType: true,
   updatedAt: true,
   collections: {
     select: { collection: { select: { id: true, name: true } } },
@@ -77,6 +80,9 @@ function toItemDetail(row: ItemDetailRow): ItemDetail {
     ...toDashboardItem(row),
     fileName: row.fileName,
     fileSize: row.fileSize,
+    fileFormat: row.fileFormat,
+    fileMimeType: row.fileMimeType,
+    fileKind: row.fileResourceType === "image" ? "image" : row.fileResourceType === "raw" ? "file" : null,
     updatedAt: row.updatedAt.toISOString(),
     collections: row.collections.map(({ collection }) => collection),
   };
@@ -95,9 +101,21 @@ function tagLinks(userId: string, names: string[]) {
   }));
 }
 
+/** The Cloudinary reference stored with a file or image item. Never sent to the browser. */
+export interface ItemFileData {
+  publicId: string;
+  url: string;
+  resourceType: "image" | "raw";
+  format: string;
+  mimeType: string;
+  fileName: string;
+  fileSize: number;
+}
+
 export interface ItemCreateData {
   slug: string;
-  contentType: "TEXT" | "URL";
+  contentType: "TEXT" | "URL" | "FILE";
+  file?: ItemFileData;
   title: string;
   description: string | null;
   content: string | null;
@@ -115,7 +133,7 @@ export async function createItem(
   data: ItemCreateData,
   draftId?: string,
 ): Promise<ItemDetail | null> {
-  const { slug, tags, ...fields } = data;
+  const { slug, tags, file, ...fields } = data;
 
   const itemType = await prisma.itemType.findFirst({
     where: { slug, isSystem: true },
@@ -131,7 +149,21 @@ export async function createItem(
   return prisma.$transaction(
     async (tx) => {
       const row = await tx.item.create({
-        data: { ...fields, userId, itemTypeId: itemType.id, tags: { create: tagLinks(userId, tags) } },
+        data: {
+          ...fields,
+          ...(file && {
+            fileUrl: file.url,
+            filePublicId: file.publicId,
+            fileResourceType: file.resourceType,
+            fileFormat: file.format,
+            fileMimeType: file.mimeType,
+            fileName: file.fileName,
+            fileSize: file.fileSize,
+          }),
+          userId,
+          itemTypeId: itemType.id,
+          tags: { create: tagLinks(userId, tags) },
+        },
         select: itemDetailSelect,
       });
 
@@ -206,6 +238,40 @@ export async function updateItem(
 export async function deleteItem(userId: string, id: string): Promise<boolean> {
   const { count } = await prisma.item.deleteMany({ where: { id, userId } });
   return count > 0;
+}
+
+/** The stored file of an item, read from the database for the item's owner only. */
+export interface ItemFileRef {
+  publicId: string;
+  resourceType: "image" | "raw";
+  format: string | null;
+  mimeType: string | null;
+  fileName: string | null;
+}
+
+/**
+ * The Cloudinary reference of an item that belongs to `userId`. Null when the item does not exist,
+ * is someone else's, or has no file. Used by the download proxy and by deletion, so the public ID
+ * and resource type always come from this trusted row and never from a request.
+ */
+export async function getItemFile(userId: string, id: string): Promise<ItemFileRef | null> {
+  const row = await prisma.item.findFirst({
+    where: { id, userId, filePublicId: { not: null } },
+    select: { filePublicId: true, fileResourceType: true, fileFormat: true, fileMimeType: true, fileName: true },
+  });
+  if (!row?.filePublicId || (row.fileResourceType !== "image" && row.fileResourceType !== "raw")) return null;
+  return {
+    publicId: row.filePublicId,
+    resourceType: row.fileResourceType,
+    format: row.fileFormat,
+    mimeType: row.fileMimeType,
+    fileName: row.fileName,
+  };
+}
+
+/** True when an item already uses this Cloudinary asset. */
+export async function isFilePublicIdUsed(publicId: string): Promise<boolean> {
+  return (await prisma.item.count({ where: { filePublicId: publicId } })) > 0;
 }
 
 /** Items of one system type, newest first. */

@@ -129,10 +129,14 @@ model Item {
   // URL
   url String?
 
-  // FILE
-  fileUrl  String? // Cloudflare R2 URL / object key
-  fileName String? // original filename
-  fileSize Int? // bytes
+  // FILE (stored in Cloudinary; the client never sees fileUrl or filePublicId)
+  fileUrl          String? // Cloudinary secure_url
+  fileName         String? // original filename
+  fileSize         Int? // bytes
+  filePublicId     String? @unique // Cloudinary public_id, owned by exactly one item
+  fileResourceType String? // "image" | "raw"
+  fileFormat       String? // extension without the dot, e.g. "png"
+  fileMimeType     String? // derived on the server from the extension
 
   isFavorite Boolean   @default(false)
   isPinned   Boolean   @default(false)
