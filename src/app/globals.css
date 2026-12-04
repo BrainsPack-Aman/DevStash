@@ -262,3 +262,75 @@
     color: oklch(from var(--item-color) clamp(var(--item-l-min), l, var(--item-l-max)) c h);
   }
 }
+/* Rendered Markdown (MarkdownEditor preview). Fixed dark colors, like CodeEditor. */
+.markdown-preview {
+  color: #d4d4d4;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.markdown-preview > :first-child { margin-top: 0; }
+.markdown-preview > :last-child { margin-bottom: 0; }
+.markdown-preview h1,
+.markdown-preview h2,
+.markdown-preview h3,
+.markdown-preview h4,
+.markdown-preview h5,
+.markdown-preview h6 {
+  color: #fff;
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 1.25em 0 0.5em;
+}
+.markdown-preview h1 { font-size: 1.75rem; padding-bottom: 0.3em; border-bottom: 1px solid #ffffff1f; }
+.markdown-preview h2 { font-size: 1.4rem; padding-bottom: 0.3em; border-bottom: 1px solid #ffffff1f; }
+.markdown-preview h3 { font-size: 1.2rem; }
+.markdown-preview h4 { font-size: 1.05rem; }
+.markdown-preview h5 { font-size: 0.95rem; }
+.markdown-preview h6 { font-size: 0.85rem; color: #a0a0a0; }
+.markdown-preview p,
+.markdown-preview ul,
+.markdown-preview ol,
+.markdown-preview blockquote,
+.markdown-preview pre,
+.markdown-preview table { margin: 0 0 0.9em; }
+.markdown-preview ul { list-style: disc; padding-left: 1.5rem; }
+.markdown-preview ol { list-style: decimal; padding-left: 1.5rem; }
+.markdown-preview li { margin: 0.25em 0; }
+.markdown-preview li > ul,
+.markdown-preview li > ol { margin: 0.25em 0 0; }
+.markdown-preview input[type="checkbox"] { margin-right: 0.4em; }
+.markdown-preview blockquote {
+  border-left: 3px solid #569cd6;
+  padding: 0.1em 1em;
+  color: #a0a0a0;
+}
+.markdown-preview a { color: #4fa3ff; text-decoration: none; }
+.markdown-preview a:hover { color: #7dbcff; text-decoration: underline; }
+.markdown-preview code {
+  font-family: var(--app-font-mono, ui-monospace, monospace);
+  font-size: 0.85em;
+  background: #ffffff1a;
+  border-radius: 4px;
+  padding: 0.15em 0.4em;
+}
+.markdown-preview pre {
+  background: #0d0d0d;
+  border: 1px solid #ffffff1a;
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+}
+.markdown-preview pre code { background: none; padding: 0; font-size: 0.8rem; }
+.markdown-preview hr { border: 0; border-top: 1px solid #ffffff1f; margin: 1.25em 0; }
+.markdown-preview img { max-width: 100%; }
+.markdown-preview table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.markdown-preview th,
+.markdown-preview td { border: 1px solid #ffffff2e; padding: 0.4em 0.75em; }
+.markdown-preview th { background: #2d2d2d; color: #fff; font-weight: 600; text-align: left; }
+
+/* Thin scrollbar for the dark editor panels. */
+.dark-scroll { scrollbar-width: thin; scrollbar-color: #ffffff33 transparent; }
+.dark-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.dark-scroll::-webkit-scrollbar-thumb { background: #ffffff33; border-radius: 4px; }
+.dark-scroll::-webkit-scrollbar-thumb:hover { background: #ffffff55; }

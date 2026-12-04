@@ -6,6 +6,7 @@ import { Check, Copy, Pencil, Pin, Star } from "lucide-react";
 
 import CodeEditor from "@/components/dashboard/CodeEditor";
 import DeleteItemDialog from "@/components/dashboard/DeleteItemDialog";
+import MarkdownEditor from "@/components/dashboard/MarkdownEditor";
 import ItemEditForm from "@/components/dashboard/ItemEditForm";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import { Button } from "@/components/ui/button";
@@ -242,9 +243,7 @@ function ItemDetails({
                 fallbackLanguage={item.type.name.toLowerCase() === "command" ? "bash" : "plaintext"}
               />
             ) : (
-              <pre className="max-h-[40vh] overflow-auto rounded-md border bg-background p-3 font-mono text-xs whitespace-pre-wrap">
-                {item.content}
-              </pre>
+              <MarkdownEditor readOnly value={item.content} />
             )}
           </Section>
         )}

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import CodeEditor from "@/components/dashboard/CodeEditor";
+import MarkdownEditor from "@/components/dashboard/MarkdownEditor";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import { SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -136,13 +137,7 @@ export default function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormPr
                 onChange={setContent}
               />
             ) : (
-              <textarea
-                id="item-content"
-                rows={10}
-                className={`${textareaClass} font-mono text-xs`}
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-              />
+              <MarkdownEditor id="item-content" value={content} onChange={setContent} />
             )}
           </Field>
         )}
