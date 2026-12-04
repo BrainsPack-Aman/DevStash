@@ -1,20 +1,26 @@
-# Current Feature
+# Current Feature: Collections pages
 
-<!-- feature name and short description -->
+Create the `/collections` page (all of the user's collections) and the `/collections/[id]` page (the items in one collection), reusing the existing cards, and link the sidebar and collection cards to them.
 
 ## Status
 
-<!-- Not started | In Progress | Completed -->
-
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Goals and Requirements -->
+- Create the `/collections` page and show the signed-in user's collections
+- Create the `/collections/[id]` page to show the items in that collection
+- Use the existing cards (collection cards on `/collections`, item cards on `/collections/[id]`)
+- Link "View all collections" in the sidebar to `/collections`
+- Link every collection card to its `/collections/[id]` page
 
 ## Notes
 
-<!-- Any extra notes -->
+- Put both pages in the `(app)` route group so they share `AppShell`; add `/collections/:path*` to the proxy matcher so they require sign-in.
+- Queries take the signed-in user's id (`requireUserId`); a collection id that is unknown or not the user's shows the 404 page.
+- Reuse the existing collection card, `ItemCard` and the list-page layout and skeleton (as in `items/[type]`); include an empty state for no collections or an empty collection.
+- Add a collection-by-id query in `src/lib/db/collections.ts` and an items-in-collection query in `src/lib/db/items.ts`; unit test any new utilities.
+- The "View all collections" link in the collapsed sidebar popover should also go to `/collections`.
 
 ## History
 
