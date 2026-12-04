@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { useAddCreatedCollection } from "@/components/dashboard/CreatedCollections";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -46,6 +47,7 @@ async function postCollection(name: string, description: string): Promise<Create
 
 export default function NewCollectionDialog({ open, onOpenChange }: NewCollectionDialogProps) {
   const router = useRouter();
+  const addCreatedCollection = useAddCreatedCollection();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -69,7 +71,8 @@ export default function NewCollectionDialog({ open, onOpenChange }: NewCollectio
       toast.success("Collection created.", { toasterId: ITEM_TOASTER_ID });
       onOpenChange(false);
       reset();
-      // The sidebar, the dashboard cards and the stats are server-rendered: refetch them.
+      // Show it now; the refresh then brings the server-rendered sidebar, cards and stats up to date.
+      addCreatedCollection(result.data);
       router.refresh();
     });
   }

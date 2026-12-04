@@ -117,6 +117,7 @@ export async function createFileItem(data: CreateFileItemInput): Promise<UpdateI
         url: null,
         language: null,
         tags: fields.tags,
+        collectionIds: fields.collectionIds,
         file: {
           publicId: asset.publicId,
           url: asset.secureUrl,

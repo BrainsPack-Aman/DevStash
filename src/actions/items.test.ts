@@ -62,6 +62,17 @@ describe("updateItem", () => {
     expect(updateItemInDb).not.toHaveBeenCalled();
   });
 
+  it("passes the chosen collections, and none when the form sent no selection", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(updateItemInDb).mockResolvedValue({ id: "i1" } as never);
+
+    await updateItem("i1", { ...payload, collectionIds: ["c1"] });
+    expect(updateItemInDb).toHaveBeenLastCalledWith("u1", "i1", expect.objectContaining({ collectionIds: ["c1"] }));
+
+    await updateItem("i1", payload);
+    expect(vi.mocked(updateItemInDb).mock.calls.at(-1)?.[2].collectionIds).toBeUndefined();
+  });
+
   it("saves with the session user and the cleaned data", async () => {
     vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
     const item = { id: "i1" } as never;
@@ -143,6 +154,19 @@ describe("createItem", () => {
     expect(createItemInDb).toHaveBeenCalledWith(
       "u1",
       expect.objectContaining({ slug: "prompts", contentType: "TEXT", title: "Hook", language: null, url: null }),
+      undefined,
+    );
+  });
+
+  it("passes the chosen collections to the database layer", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(createItemInDb).mockResolvedValue({ id: "i1" } as never);
+
+    await createItem({ ...newItem, collectionIds: ["c1", "c2"] });
+
+    expect(createItemInDb).toHaveBeenCalledWith(
+      "u1",
+      expect.objectContaining({ collectionIds: ["c1", "c2"] }),
       undefined,
     );
   });

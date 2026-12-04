@@ -6,6 +6,7 @@ import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
 import { createFileItem, createItem, fetchLinkMetadata, suggestItemDetails } from "@/actions/items";
+import CollectionPicker from "@/components/dashboard/CollectionPicker";
 import { useAddCreatedItem } from "@/components/dashboard/CreatedItems";
 import FileUpload, { discardUpload } from "@/components/dashboard/FileUpload";
 import { Button } from "@/components/ui/button";
@@ -68,6 +69,7 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
   // screen; the ref below is what the timers check, since they must not read a stale value.
   const [aiStoppedShown, setAiStoppedShown] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [collectionIds, setCollectionIds] = useState<string[]>([]);
   // Set when the type is File or Image: the paste box is replaced by an upload area.
   const [uploadKind, setUploadKind] = useState<UploadKind | null>(null);
   const [upload, setUpload] = useState<UploadedFile | null>(null);
@@ -254,6 +256,7 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
     setFetching(false);
     setAiBusy(false);
     setErrors({});
+    setCollectionIds([]);
   }
 
   function submit(event: React.FormEvent) {
@@ -272,6 +275,7 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
             title: values.title,
             description: values.description,
             tags: parseTags(values.tags),
+            collectionIds,
           }),
         );
         if (!result.success) {
@@ -303,6 +307,7 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
             // A bare domain was shown as a link, so send it with https:// as the guess did.
             url: isLink ? (normalizeUrl(pasted) ?? pasted.trim()) : "",
             tags: parseTags(values.tags),
+            collectionIds,
           },
           draftId.current ?? undefined,
         ),
@@ -484,6 +489,22 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
           >
             <Input id="new-item-tags" value={values.tags} onChange={(e) => setField("tags", e.target.value)} />
           </Field>
+
+          <div className="space-y-1.5">
+            <p
+              id="new-item-collections-label"
+              className="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+            >
+              Collections
+            </p>
+            <CollectionPicker
+              value={collectionIds}
+              onChange={setCollectionIds}
+              disabled={pending}
+              labelledBy="new-item-collections-label"
+            />
+            {errors.collectionIds && <p className="text-xs text-destructive">{errors.collectionIds}</p>}
+          </div>
 
           {hasGuesses && (
             <button

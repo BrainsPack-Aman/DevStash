@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CONTENT_PREVIEW_CHARS,
   createItem,
+  updateItem,
   getItemById,
   getItemFile,
   getItemsByType,
@@ -14,7 +15,8 @@ import {
 // `vi.hoisted` because `vi.mock` runs before the rest of the file.
 const { tx, prisma } = vi.hoisted(() => {
   const tx = {
-    item: { create: vi.fn() },
+    item: { create: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
+    collection: { findMany: vi.fn() },
     aiDraft: { updateMany: vi.fn() },
     user: { update: vi.fn() },
   };
@@ -206,5 +208,70 @@ describe("item lists", () => {
 
     expect(item?.content).toBe(long.content);
     expect(item).not.toHaveProperty("contentTruncated");
+  });
+});
+
+describe("createItem collections", () => {
+  it("links the item to the collections the user owns and drops the others", async () => {
+    tx.collection.findMany.mockResolvedValue([{ id: "c1" }]);
+
+    await createItem("u1", { ...data, collectionIds: ["c1", "someone-elses"] });
+
+    expect(tx.collection.findMany).toHaveBeenCalledWith({
+      where: { userId: "u1", id: { in: ["c1", "someone-elses"] } },
+      select: { id: true },
+    });
+    expect(tx.item.create.mock.calls[0][0].data.collections).toEqual({ create: [{ collectionId: "c1" }] });
+  });
+
+  it("does not look collections up when none were chosen", async () => {
+    await createItem("u1", data);
+
+    expect(tx.collection.findMany).not.toHaveBeenCalled();
+    expect(tx.item.create.mock.calls[0][0].data.collections).toEqual({ create: [] });
+  });
+});
+
+describe("updateItem collections", () => {
+  const fields = { title: "Hook", description: null, content: "x", url: null, language: "ts", tags: [] };
+
+  beforeEach(() => {
+    tx.item.findFirst.mockResolvedValue(row);
+    tx.item.update.mockResolvedValue(row);
+  });
+
+  it("replaces the item's collections with the owned ones from the selection", async () => {
+    tx.collection.findMany.mockResolvedValue([{ id: "c2" }]);
+
+    await updateItem("u1", "item-1", { ...fields, collectionIds: ["c2", "foreign"] });
+
+    expect(tx.collection.findMany).toHaveBeenCalledWith({
+      where: { userId: "u1", id: { in: ["c2", "foreign"] } },
+      select: { id: true },
+    });
+    expect(tx.item.update.mock.calls[0][0].data.collections).toEqual({
+      deleteMany: {},
+      create: [{ collectionId: "c2" }],
+    });
+  });
+
+  it("removes every link when the selection is empty", async () => {
+    await updateItem("u1", "item-1", { ...fields, collectionIds: [] });
+
+    expect(tx.collection.findMany).not.toHaveBeenCalled();
+    expect(tx.item.update.mock.calls[0][0].data.collections).toEqual({ deleteMany: {}, create: [] });
+  });
+
+  it("leaves the collections alone when no selection is given", async () => {
+    await updateItem("u1", "item-1", fields);
+
+    expect(tx.item.update.mock.calls[0][0].data).not.toHaveProperty("collections");
+  });
+
+  it("changes nothing for an item the user does not own", async () => {
+    tx.item.findFirst.mockResolvedValue(null);
+
+    expect(await updateItem("u1", "item-1", { ...fields, collectionIds: ["c1"] })).toBeNull();
+    expect(tx.item.update).not.toHaveBeenCalled();
   });
 });

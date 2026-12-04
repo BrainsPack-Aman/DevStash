@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { useCreatedCollections } from "@/components/dashboard/CreatedCollections";
 import Sidebar from "@/components/dashboard/Sidebar";
 import TopBar from "@/components/dashboard/TopBar";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { mergeCreatedCollections } from "@/lib/merge-collections";
 import {
   writeSidebarCollapsedCookie,
   writeSidebarSectionCookie,
@@ -29,9 +31,12 @@ export default function DashboardShell({
   initialCollapsed,
   initialSectionsOpen,
   itemTypes,
-  collections,
+  collections: serverCollections,
   user,
 }: DashboardShellProps) {
+  // Collections created in this session show at once, before the server list has caught up.
+  const created = useCreatedCollections();
+  const collections = useMemo(() => mergeCreatedCollections(serverCollections, created), [serverCollections, created]);
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [sectionsOpen, setSectionsOpen] = useState(initialSectionsOpen);
   const [mobileOpen, setMobileOpen] = useState(false);

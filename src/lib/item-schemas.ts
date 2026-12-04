@@ -13,6 +13,7 @@ export const ITEM_LIMITS = {
   url: 2048,
   tag: 40,
   tags: 20,
+  collections: 50,
 } as const;
 
 function limitMessage(field: string, max: number): string {
@@ -49,6 +50,15 @@ const tagsField = z
   .default([])
   .transform((tags) => [...new Set(tags)]);
 
+/**
+ * Ids of the collections to put the item in. Only a shape check: the database layer keeps the ones
+ * the user owns, so an id of someone else's collection is dropped, never linked.
+ */
+const collectionIdsField = z
+  .array(z.string().trim().min(1).max(100))
+  .max(ITEM_LIMITS.collections, `Choose at most ${ITEM_LIMITS.collections} collections.`)
+  .transform((ids) => [...new Set(ids)]);
+
 /** Content with the length limit applied; `clean` decides how the text is stored. */
 const contentField = (clean: (value: string | null | undefined) => string | null) =>
   z
@@ -73,6 +83,8 @@ export const updateItemSchema = z.object({
   language: optionalText("Language", ITEM_LIMITS.language),
   url: urlField,
   tags: tagsField,
+  // Left out, the item's collections stay as they are; given (even empty), they replace them.
+  collectionIds: collectionIdsField.optional(),
 });
 
 export type UpdateItemInput = z.input<typeof updateItemSchema>;
@@ -105,6 +117,7 @@ export const createItemSchema = z
     language: optionalText("Language", ITEM_LIMITS.language),
     url: urlField,
     tags: tagsField,
+    collectionIds: collectionIdsField.default([]),
   })
   .superRefine((value, context) => {
     if (value.type === "link" && !value.url) {
@@ -124,6 +137,7 @@ export const createItemSchema = z
       language: config.language ? value.language : null,
       url: config.url ? value.url : null,
       tags: value.tags,
+      collectionIds: value.collectionIds,
     };
   });
 
@@ -147,6 +161,7 @@ export const createFileItemSchema = z.object({
   title: titleField,
   description: optionalText("Description", ITEM_LIMITS.description),
   tags: tagsField,
+  collectionIds: collectionIdsField.default([]),
 });
 
 export type CreateFileItemInput = z.input<typeof createFileItemSchema>;

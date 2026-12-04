@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import CodeEditor from "@/components/dashboard/CodeEditor";
+import CollectionPicker from "@/components/dashboard/CollectionPicker";
 import MarkdownEditor from "@/components/dashboard/MarkdownEditor";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import { SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -43,6 +44,7 @@ export default function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormPr
   const [language, setLanguage] = useState(item.language ?? "");
   const [url, setUrl] = useState(item.url ?? "");
   const [tags, setTags] = useState(item.tags.join(", "));
+  const [collectionIds, setCollectionIds] = useState(() => item.collections.map((collection) => collection.id));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, startTransition] = useTransition();
 
@@ -56,6 +58,7 @@ export default function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormPr
           language: showLanguage ? language : item.language,
           url: showUrl ? url : item.url,
           tags: parseTags(tags),
+          collectionIds,
         }),
       );
 
@@ -146,9 +149,18 @@ export default function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormPr
           <Input id="item-tags" value={tags} onChange={(e) => setTags(e.target.value)} />
         </Field>
 
-        {item.collections.length > 0 && (
-          <ReadOnly label="Collections">{item.collections.map((c) => c.name).join(", ")}</ReadOnly>
-        )}
+        <div className="space-y-1.5">
+          <p id="item-collections-label" className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            Collections
+          </p>
+          <CollectionPicker
+            value={collectionIds}
+            onChange={setCollectionIds}
+            disabled={pending}
+            labelledBy="item-collections-label"
+          />
+          {errors.collectionIds && <p className="text-xs text-destructive">{errors.collectionIds}</p>}
+        </div>
         <ReadOnly label="Created">{formatLongDate(item.createdAt)}</ReadOnly>
         <ReadOnly label="Updated">{formatLongDate(item.updatedAt)}</ReadOnly>
       </form>

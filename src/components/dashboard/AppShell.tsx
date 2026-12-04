@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { auth } from "@/auth";
+import { CollectionOptionsProvider } from "@/components/dashboard/CollectionOptions";
+import { CreatedCollectionsProvider } from "@/components/dashboard/CreatedCollections";
 import { CreatedItemsProvider } from "@/components/dashboard/CreatedItems";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import { SESSION_ENDED_PATH } from "@/lib/auth-routes";
@@ -43,6 +45,8 @@ export default async function AppShell({ children }: { children: React.ReactNode
 
   return (
     <CreatedItemsProvider>
+      <CreatedCollectionsProvider>
+      <CollectionOptionsProvider collections={collections.map(({ id, name }) => ({ id, name }))}>
       <DashboardShell
         initialCollapsed={initialCollapsed}
         initialSectionsOpen={initialSectionsOpen}
@@ -52,6 +56,8 @@ export default async function AppShell({ children }: { children: React.ReactNode
       >
         {children}
       </DashboardShell>
+      </CollectionOptionsProvider>
+      </CreatedCollectionsProvider>
     </CreatedItemsProvider>
   );
 }

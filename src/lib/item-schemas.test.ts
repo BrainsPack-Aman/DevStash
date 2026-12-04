@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { createItemSchema, parseTags, tidyContent, updateItemSchema } from "@/lib/item-schemas";
+import {
+  createFileItemSchema,
+  createItemSchema,
+  ITEM_LIMITS,
+  parseTags,
+  tidyContent,
+  updateItemSchema,
+} from "@/lib/item-schemas";
 
 const base = { title: "Hook", description: null, content: null, url: null, language: null, tags: [] };
 
@@ -55,7 +62,7 @@ describe("createItemSchema", () => {
   it("outputs only the item columns and the type's slug, never the form's type", () => {
     const parsed = createItemSchema.parse(input);
     expect(Object.keys(parsed).sort()).toEqual(
-      ["contentType", "content", "description", "language", "slug", "tags", "title", "url"].sort(),
+      ["collectionIds", "contentType", "content", "description", "language", "slug", "tags", "title", "url"].sort(),
     );
     expect(parsed).toMatchObject({ slug: "snippets", contentType: "TEXT", title: "Hook", language: "ts", url: null });
   });
@@ -99,5 +106,35 @@ describe("createItemSchema content", () => {
       content: "\nimport jwt from 'jsonwebtoken';\n\nexport const a = 1;\n",
     });
     expect(parsed.content).toBe("import jwt from 'jsonwebtoken';\n\nexport const a = 1;");
+  });
+});
+
+describe("collectionIds", () => {
+  const base = { type: "snippet", title: "T" } as const;
+
+  it("defaults to none when creating", () => {
+    expect(createItemSchema.parse(base).collectionIds).toEqual([]);
+  });
+
+  it("keeps the chosen collections once each, in the create output", () => {
+    const parsed = createItemSchema.parse({ ...base, collectionIds: ["a", "b", "a", " c "] });
+    expect(parsed.collectionIds).toEqual(["a", "b", "c"]);
+  });
+
+  it("refuses blank ids and more than the limit", () => {
+    expect(createItemSchema.safeParse({ ...base, collectionIds: [""] }).success).toBe(false);
+    const many = Array.from({ length: ITEM_LIMITS.collections + 1 }, (_, i) => `c${i}`);
+    expect(createItemSchema.safeParse({ ...base, collectionIds: many }).success).toBe(false);
+  });
+
+  it("is optional when updating, so leaving it out is not the same as an empty list", () => {
+    const fields = { title: "T" };
+    expect(updateItemSchema.parse(fields).collectionIds).toBeUndefined();
+    expect(updateItemSchema.parse({ ...fields, collectionIds: [] }).collectionIds).toEqual([]);
+  });
+
+  it("is accepted for file items", () => {
+    const parsed = createFileItemSchema.parse({ kind: "file", publicId: "p", title: "T", collectionIds: ["a"] });
+    expect(parsed.collectionIds).toEqual(["a"]);
   });
 });

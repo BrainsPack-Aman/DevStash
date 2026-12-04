@@ -111,6 +111,17 @@ function tagLinks(userId: string, names: string[]) {
   }));
 }
 
+/** The ids among `ids` that are collections of `userId`; anyone else's, or unknown, are dropped. */
+async function ownedCollectionIds(
+  tx: Pick<typeof prisma, "collection">,
+  userId: string,
+  ids: string[],
+): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await tx.collection.findMany({ where: { userId, id: { in: ids } }, select: { id: true } });
+  return rows.map((row) => row.id);
+}
+
 /** The Cloudinary reference stored with a file or image item. Never sent to the browser. */
 export interface ItemFileData {
   publicId: string;
@@ -132,6 +143,8 @@ export interface ItemCreateData {
   url: string | null;
   language: string | null;
   tags: string[];
+  /** Collections to put the item in; ones the user does not own are ignored. */
+  collectionIds?: string[];
 }
 
 /**
@@ -143,7 +156,7 @@ export async function createItem(
   data: ItemCreateData,
   draftId?: string,
 ): Promise<ItemDetail | null> {
-  const { slug, tags, file, ...fields } = data;
+  const { slug, tags, file, collectionIds = [], ...fields } = data;
 
   const itemType = await prisma.itemType.findFirst({
     where: { slug, isSystem: true },
@@ -158,6 +171,7 @@ export async function createItem(
 
   return prisma.$transaction(
     async (tx) => {
+      const collectionLinks = await ownedCollectionIds(tx, userId, collectionIds);
       const row = await tx.item.create({
         data: {
           ...fields,
@@ -173,6 +187,7 @@ export async function createItem(
           userId,
           itemTypeId: itemType.id,
           tags: { create: tagLinks(userId, tags) },
+          collections: { create: collectionLinks.map((collectionId) => ({ collectionId })) },
         },
         select: itemDetailSelect,
       });
@@ -204,22 +219,27 @@ export interface ItemUpdateData {
   url: string | null;
   language: string | null;
   tags: string[];
+  /** When given, the item's collections become exactly these (ones the user does not own are ignored). */
+  collectionIds?: string[];
 }
 
 /**
  * Updates an item that belongs to `userId` and replaces its tags (existing links are removed,
- * new names are connected or created). Returns null when the user has no such item.
+ * new names are connected or created), and its collections when `collectionIds` is given.
+ * Returns null when the user has no such item.
  */
 export async function updateItem(
   userId: string,
   id: string,
   data: ItemUpdateData,
 ): Promise<ItemDetail | null> {
-  const { tags, ...fields } = data;
+  const { tags, collectionIds, ...fields } = data;
 
   return prisma.$transaction(async (tx) => {
     const owned = await tx.item.findFirst({ where: { id, userId }, select: { id: true } });
     if (!owned) return null;
+
+    const collectionLinks = collectionIds ? await ownedCollectionIds(tx, userId, collectionIds) : null;
 
     await tx.item.update({
       where: { id },
@@ -233,6 +253,12 @@ export async function updateItem(
             },
           })),
         },
+        ...(collectionLinks && {
+          collections: {
+            deleteMany: {},
+            create: collectionLinks.map((collectionId) => ({ collectionId })),
+          },
+        }),
       },
     });
 

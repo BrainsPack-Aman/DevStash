@@ -2,6 +2,7 @@ import { cache, Suspense } from "react";
 import { connection } from "next/server";
 
 import CollectionCard from "@/components/dashboard/CollectionCard";
+import { CreatedCollectionCards } from "@/components/dashboard/CreatedCollections";
 import { CreatedItemCards } from "@/components/dashboard/CreatedItemCards";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import ItemCard from "@/components/dashboard/ItemCard";
@@ -36,6 +37,7 @@ async function RecentCollections() {
   const recentCollections = await getRecentCollections(await requireUserId());
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <CreatedCollectionCards existingIds={recentCollections.map((collection) => collection.id)} />
       {recentCollections.map((collection, index) => (
         <CollectionCard key={collection.id} collection={collection} index={index} />
       ))}

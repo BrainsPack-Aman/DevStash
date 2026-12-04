@@ -1,20 +1,34 @@
-# Current Feature
+# Current Feature: Add Items to Collections
 
-<!-- feature name and short description -->
+Let a user add an item to one or several of their collections from the New item dialog and the item edit form.
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-Not Started
+In Progress
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
+- A collections multi-select input in the New item dialog and in the item edit form (drawer), listing the signed-in user's collections
+- An item can be in no collection, one, or many (the existing `ItemCollection` join table)
+- The create and update paths take the chosen collection ids and save them with the item in the same transaction
+- Collection ids are validated on the server: only collections owned by the signed-in user are accepted; foreign or unknown ids are ignored or rejected, never linked
+- Editing replaces the item's collection links with the selection (add and remove); the drawer shows the updated collections right after saving
+- The available collections come from the server (`getAllCollections` in `lib/db`), passed down from the shell, with no new client-side fetching
+- After saving, the page refreshes so collection item counts (sidebar, cards) update
+- Unit tests for the schema changes and the db and action logic
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Do not build the collection pages yet; only the input and saving the links.
+- No migration expected: `ItemCollection` already exists. Check its composite key and cascade rules in `prisma/schema.prisma`.
+- Follow the existing item patterns (`createItemSchema` / `updateItemSchema` in `src/lib/item-schemas.ts`, `createItem` / `updateItem` in `src/lib/db/items.ts` and `src/actions/items.ts`).
+- `ItemDetail.collections` already returns `{ id, name }[]`; reuse it to preselect in the edit form.
 
 ## History
 
