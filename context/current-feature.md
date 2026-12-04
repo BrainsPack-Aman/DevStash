@@ -1,20 +1,34 @@
-# Current Feature
+# Current Feature: Manage Items in Collections
 
-<!-- feature name and short description -->
+<!-- Add items to a collection when creating it or later, and remove items from it -->
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-Not Started
+In Progress
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
+- When creating a collection (New collection dialog), the user can optionally pick existing items to put in it
+- After a collection exists, the user can add more items to it from `/collections/[id]` (an "Add items" action with a picker of the user's items that are not in it yet)
+- The user can remove an item from a collection (from `/collections/[id]`) without deleting the item
+- Removing only deletes the item–collection link; the item stays in the app and in its other collections
+- Adding and removing update the collection page, item counts and cards without a stale view
+- Everything is scoped to the signed-in user: only the user's own items and collections can be linked or unlinked
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- Today an item can be put in collections only from the New item dialog and the item edit form (`CollectionPicker.tsx`, `collectionIds` on the item schemas); this feature adds the other direction, starting from the collection
+- Reuse the `ItemCollection` table (no migration expected) and keep server-side ownership checks like `ownedCollectionIds` in `src/lib/db/items.ts`
+- Adding must ignore items already in the collection (no duplicates) and drop ids the user does not own
+- Removing from the collection page should ask for no confirmation beyond a clear label (it is non-destructive), unless it is judged risky
+- New server actions go in `src/actions/collections.ts` with unit tests; the New collection dialog currently posts to `POST /api/collections`, so it needs an optional `itemIds` field there
+- Open question to settle while building: a large item list in the picker may need search or a cap
 
 ## History
 

@@ -1,11 +1,17 @@
 "use server";
 
 import { auth } from "@/auth";
-import { updateCollectionSchema, type UpdateCollectionInput } from "@/lib/collection-schemas";
-import { deleteCollection as deleteCollectionInDb, updateCollection as updateCollectionInDb } from "@/lib/db/collections";
+import { collectionItemIdsSchema, updateCollectionSchema, type UpdateCollectionInput } from "@/lib/collection-schemas";
+import {
+  addItemsToCollection as addItemsToCollectionInDb,
+  deleteCollection as deleteCollectionInDb,
+  listItemOptions,
+  removeItemFromCollection as removeItemFromCollectionInDb,
+  updateCollection as updateCollectionInDb,
+} from "@/lib/db/collections";
 import { getFieldErrors } from "@/lib/form-errors";
 import type { FieldErrors } from "@/types/auth";
-import type { DashboardCollection } from "@/types/dashboard";
+import type { DashboardCollection, ItemOption } from "@/types/dashboard";
 
 export type UpdateCollectionResult =
   | { success: true; data: DashboardCollection }
@@ -45,6 +51,58 @@ export async function deleteCollection(id: string): Promise<DeleteCollectionResu
     return { success: true };
   } catch (error) {
     console.error("Deleting the collection failed:", error);
+    return { success: false, error: "Something went wrong. Please try again." };
+  }
+}
+
+export type ItemOptionsResult = { success: true; data: ItemOption[] } | { success: false; error: string };
+
+/** The user's items for a picker; with a collection id, only those not in it yet. */
+export async function getItemOptions(collectionId?: string): Promise<ItemOptionsResult> {
+  const userId = (await auth())?.user?.id;
+  if (!userId) return { success: false, error: "Your session has expired. Sign in again." };
+
+  try {
+    const options = await listItemOptions(userId, collectionId);
+    if (!options) return { success: false, error: "Collection not found." };
+    return { success: true, data: options };
+  } catch (error) {
+    console.error("Loading the items failed:", error);
+    return { success: false, error: "Something went wrong. Please try again." };
+  }
+}
+
+export type AddItemsResult = { success: true; added: number } | { success: false; error: string };
+
+/** Puts items in a collection; items already in it are skipped. */
+export async function addItemsToCollection(collectionId: string, itemIds: string[]): Promise<AddItemsResult> {
+  const userId = (await auth())?.user?.id;
+  if (!userId) return { success: false, error: "Your session has expired. Sign in again." };
+
+  const parsed = collectionItemIdsSchema.safeParse(itemIds);
+  if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid items." };
+
+  try {
+    const added = await addItemsToCollectionInDb(userId, collectionId, parsed.data);
+    if (added === null) return { success: false, error: "Collection not found." };
+    return { success: true, added };
+  } catch (error) {
+    console.error("Adding items to the collection failed:", error);
+    return { success: false, error: "Something went wrong. Please try again." };
+  }
+}
+
+/** Takes an item out of a collection; the item itself is kept. */
+export async function removeItemFromCollection(collectionId: string, itemId: string): Promise<DeleteCollectionResult> {
+  const userId = (await auth())?.user?.id;
+  if (!userId) return { success: false, error: "Your session has expired. Sign in again." };
+
+  try {
+    const removed = await removeItemFromCollectionInDb(userId, collectionId, itemId);
+    if (!removed) return { success: false, error: "Collection not found." };
+    return { success: true };
+  } catch (error) {
+    console.error("Removing the item from the collection failed:", error);
     return { success: false, error: "Something went wrong. Please try again." };
   }
 }

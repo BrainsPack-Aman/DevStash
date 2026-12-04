@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Star, Trash2 } from "lucide-react";
+import { Pencil, Plus, Star, Trash2 } from "lucide-react";
 
+import AddItemsDialog from "@/components/dashboard/AddItemsDialog";
 import DeleteCollectionDialog from "@/components/dashboard/DeleteCollectionDialog";
 import EditCollectionDialog from "@/components/dashboard/EditCollectionDialog";
 import { Button } from "@/components/ui/button";
@@ -22,11 +23,16 @@ export default function CollectionActions({
   collection,
 }: CollectionActionsProps) {
   const router = useRouter();
+  const [addOpen, setAddOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   return (
     <div className="flex shrink-0 items-center gap-1">
+      <Button variant="outline" size="sm" onClick={() => setAddOpen(true)}>
+        <Plus className="size-4" />
+        Add items
+      </Button>
       <Button variant="ghost" size="icon-sm" aria-label="Favorite">
         <Star
           className={
@@ -54,6 +60,7 @@ export default function CollectionActions({
         <Trash2 className="size-4" />
       </Button>
 
+      <AddItemsDialog collectionId={collection.id} open={addOpen} onOpenChange={setAddOpen} />
       <EditCollectionDialog
         collection={collection}
         open={editOpen}
