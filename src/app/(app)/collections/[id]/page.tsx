@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowLeft, Folder, Star } from "lucide-react";
 
+import CollectionActions from "@/components/dashboard/CollectionActions";
 import ItemCard from "@/components/dashboard/ItemCard";
 import { ItemDrawerProvider } from "@/components/dashboard/ItemDrawer";
 import { getCollectionById } from "@/lib/db/collections";
@@ -23,23 +24,30 @@ async function CollectionItems({ id }: { id: string }) {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <header className="animate-in space-y-1 fade-in slide-in-from-bottom-1 duration-500 motion-reduce:animate-none">
-        <Link
-          href="/collections"
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" />
-          All collections
-        </Link>
-        <h1 className="heading flex items-center gap-3 text-2xl">
-          <Folder className="size-6 shrink-0" />
-          <span className="truncate">{collection.name}</span>
-          {collection.isFavorite && <Star className="size-5 shrink-0 fill-favorite text-favorite" aria-label="Favorite" />}
-        </h1>
-        {collection.description && <p className="text-muted-foreground">{collection.description}</p>}
-        <p className="text-sm text-muted-foreground">
-          {total} {total === 1 ? "item" : "items"}
-          {total > items.length && ` · showing the newest ${ITEM_LIST_LIMIT}`}
-        </p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <Link
+              href="/collections"
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ArrowLeft className="size-3.5" />
+              All collections
+            </Link>
+            <h1 className="heading flex items-center gap-3 text-2xl">
+              <Folder className="size-6 shrink-0" />
+              <span className="truncate">{collection.name}</span>
+              {collection.isFavorite && (
+                <Star className="size-5 shrink-0 fill-favorite text-favorite" aria-label="Favorite" />
+              )}
+            </h1>
+            {collection.description && <p className="text-muted-foreground">{collection.description}</p>}
+            <p className="text-sm text-muted-foreground">
+              {total} {total === 1 ? "item" : "items"}
+              {total > items.length && ` · showing the newest ${ITEM_LIST_LIMIT}`}
+            </p>
+          </div>
+          <CollectionActions collection={collection} />
+        </div>
       </header>
 
       {items.length === 0 ? (

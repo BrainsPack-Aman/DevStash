@@ -19,3 +19,8 @@ export const createCollectionSchema = z.object({
 });
 
 export type CreateCollectionInput = z.input<typeof createCollectionSchema>;
+
+/** Editing a collection changes the same fields, under the same rules, as creating one. */
+export const updateCollectionSchema = createCollectionSchema;
+
+export type UpdateCollectionInput = z.input<typeof updateCollectionSchema>;
