@@ -5,9 +5,9 @@ import { findSessionVersion } from "@/lib/db/users";
 const CACHE_MS = 10_000;
 const cache = new Map<string, { version: number | null; expires: number }>();
 
-async function currentVersion(userId: string, now: number): Promise<number | null> {
+async function currentVersion(userId: string, now: number, skipCache = false): Promise<number | null> {
   const cached = cache.get(userId);
-  if (cached && cached.expires > now) return cached.version;
+  if (!skipCache && cached && cached.expires > now) return cached.version;
 
   const version = await findSessionVersion(userId);
   if (cache.size > 1000) cache.clear();
@@ -40,5 +40,13 @@ export async function checkSessionToken<T extends { sub?: string; sessionVersion
   if (version === null) return null;
 
   if (isSignIn) return { ...token, sessionVersion: version };
-  return (token.sessionVersion ?? 0) === version ? token : null;
+
+  const tokenVersion = token.sessionVersion ?? 0;
+  if (tokenVersion === version) return token;
+
+  // A mismatch may only mean the kept answer is stale: the password was changed through another
+  // server instance (or bundle) and the user signed in again since. Ask the database before ending
+  // the session, so a valid session is never refused because of the cache.
+  const fresh = await currentVersion(id, now, true);
+  return fresh !== null && tokenVersion === fresh ? token : null;
 }

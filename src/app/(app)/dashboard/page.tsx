@@ -19,10 +19,11 @@ const getDashboardStats = cache(async (userId: string) => {
   return { ...itemStats, ...collectionStats };
 });
 
-async function WelcomeHeading({ firstName }: { firstName: string }) {
+async function WelcomeHeading() {
   await connection();
-  const stats = await getDashboardStats(await requireUserId());
-  return <TypingHeading messages={getWelcomeMessages(firstName, stats)} />;
+  const user = await requireUser();
+  const stats = await getDashboardStats(user.id);
+  return <TypingHeading messages={getWelcomeMessages(firstNameOf(user), stats)} />;
 }
 
 async function DashboardStatsCards() {
@@ -86,15 +87,13 @@ function firstNameOf(user: { name?: string | null; email?: string | null }): str
   return user.name?.trim().split(/\s+/)[0] || user.email?.split("@")[0] || "there";
 }
 
-export default async function DashboardPage() {
-  const firstName = firstNameOf(await requireUser());
-
+export default function DashboardPage() {
   return (
     <ItemDrawerProvider>
     <div className="mx-auto max-w-6xl space-y-10">
       <header className="animate-in fade-in slide-in-from-bottom-1 duration-500 motion-reduce:animate-none">
-        <Suspense fallback={<TypingHeading messages={getWelcomeMessages(firstName)} paused />}>
-          <WelcomeHeading firstName={firstName} />
+        <Suspense fallback={<div className="h-9 w-72 max-w-full animate-pulse rounded-md bg-card" />}>
+          <WelcomeHeading />
         </Suspense>
         <p className="text-muted-foreground">Everything you need, right where you left it.</p>
       </header>

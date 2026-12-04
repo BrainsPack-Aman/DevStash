@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { auth, signIn } from "@/auth";
+import { auth } from "@/auth";
 import {
   changePassword as changeUserPassword,
   deleteAccount as deleteUserAccount,
@@ -47,19 +47,9 @@ export async function changePassword(
 
   switch (result) {
     case "success":
-      // The change ended every session, this one included. Sign in again with the new password so
-      // only the other devices are signed out. If that fails, the next page asks to sign in.
-      if (session.user?.email) {
-        try {
-          await signIn("credentials", {
-            email: session.user.email.toLowerCase(),
-            password: parsed.data.password,
-            redirect: false,
-          });
-        } catch (error) {
-          console.error("Signing in again after the password change failed:", error);
-        }
-      }
+      // The change ended every session, this one included. The browser signs in again with a request
+      // of its own (see ChangePasswordForm): doing it here would not help, because the page the
+      // action re-renders still reads the old session cookie and would send the user to sign in.
       return { success: true };
     case "wrong-password":
       return { success: false, fieldErrors: { currentPassword: "Current password is incorrect." } };

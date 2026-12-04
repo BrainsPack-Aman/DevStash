@@ -30,6 +30,23 @@ describe("checkSessionToken", () => {
     expect(await checkSessionToken({ sub: "u1", sessionVersion: 3 }, undefined, false)).toBeNull();
   });
 
+  it("keeps a session that is newer than the kept answer, after asking the database again", async () => {
+    vi.mocked(findSessionVersion).mockResolvedValueOnce(0).mockResolvedValueOnce(1);
+
+    // The kept answer is version 0; the user then changed the password elsewhere and signed in again.
+    await checkSessionToken({ sub: "u1", sessionVersion: 0 }, undefined, false, 1_000);
+    const token = { sub: "u1", sessionVersion: 1 };
+    expect(await checkSessionToken(token, undefined, false, 2_000)).toBe(token);
+    expect(findSessionVersion).toHaveBeenCalledTimes(2);
+  });
+
+  it("ends an old session once the database has moved past its version", async () => {
+    vi.mocked(findSessionVersion).mockResolvedValueOnce(0).mockResolvedValueOnce(1);
+
+    await checkSessionToken({ sub: "u1", sessionVersion: 0 }, undefined, false, 1_000);
+    expect(await checkSessionToken({ sub: "u1", sessionVersion: 0 }, undefined, false, 20_000)).toBeNull();
+  });
+
   it("treats a session from before versions existed as version 0", async () => {
     vi.mocked(findSessionVersion).mockResolvedValue(0);
     expect(await checkSessionToken({ sub: "u1" }, undefined, false)).toEqual({ sub: "u1" });

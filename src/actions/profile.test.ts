@@ -64,25 +64,13 @@ describe("changePassword", () => {
     expect(changeUserPassword).toHaveBeenCalledWith("u1", "old-password", "new-password");
   });
 
-  it("signs this device in again, because the change ended every session", async () => {
+  it("leaves signing in again to the browser, because the page the action re-renders would still read the old cookie", async () => {
     signedIn();
     vi.mocked(changeUserPassword).mockResolvedValue("success");
 
     await changePassword(null, form(fields));
 
-    expect(signIn).toHaveBeenCalledWith("credentials", {
-      email: "a@example.com",
-      password: "new-password",
-      redirect: false,
-    });
-  });
-
-  it("still reports success when signing in again fails", async () => {
-    signedIn();
-    vi.mocked(changeUserPassword).mockResolvedValue("success");
-    vi.mocked(signIn).mockRejectedValue(new Error("down"));
-
-    expect(await changePassword(null, form(fields))).toEqual({ success: true });
+    expect(signIn).not.toHaveBeenCalled();
   });
 
   it("reports a wrong current password under its field", async () => {

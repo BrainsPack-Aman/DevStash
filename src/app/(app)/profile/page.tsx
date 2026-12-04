@@ -45,7 +45,7 @@ export default async function ProfilePage() {
             <div className="space-y-3">
               <h3 className="text-sm font-medium">Change password</h3>
               <p className="text-sm text-muted-foreground">Update the password you use to sign in.</p>
-              <ChangePasswordForm />
+              <ChangePasswordForm email={profile.email} />
             </div>
           ) : (
             <div className="space-y-3">

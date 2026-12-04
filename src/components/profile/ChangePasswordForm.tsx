@@ -1,17 +1,45 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
 import { KeyRound, X } from "lucide-react";
 
 import { changePassword } from "@/actions/profile";
 import FormAlert from "@/components/auth/FormAlert";
 import FormField from "@/components/auth/FormField";
 import { Button } from "@/components/ui/button";
+import type { ChangePasswordState } from "@/types/profile";
+
+/**
+ * Changing the password ends every session, this one included. So after the server accepts the
+ * change, this browser signs in again with the new password in a request of its own, which sets the
+ * new session cookie, and then the page is refreshed. The other devices stay signed out.
+ */
+async function signInAgain(email: string, password: string): Promise<void> {
+  try {
+    await signIn("credentials", { email: email.toLowerCase(), password, redirect: false });
+  } catch (error) {
+    // The next page then asks to sign in, which is the safe outcome.
+    console.error("Signing in again after the password change failed:", error);
+  }
+}
 
 // A neutral button that opens the change-password form. After a successful
 // change the form closes and a short confirmation takes its place.
-export default function ChangePasswordForm() {
-  const [state, formAction, pending] = useActionState(changePassword, null);
+export default function ChangePasswordForm({ email }: { email: string }) {
+  const router = useRouter();
+  const [state, formAction, pending] = useActionState(
+    async (previous: ChangePasswordState | null, formData: FormData) => {
+      const result = await changePassword(previous, formData);
+      if (result.success) {
+        await signInAgain(email, String(formData.get("password") ?? ""));
+        router.refresh();
+      }
+      return result;
+    },
+    null,
+  );
   const [wantsOpen, setWantsOpen] = useState(false);
   // The result already shown to the user; a newer successful result closes the form.
   const [seenState, setSeenState] = useState(state);
