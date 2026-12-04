@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { ArrowLeft, Folder, Star } from "lucide-react";
 
 import CollectionActions from "@/components/dashboard/CollectionActions";
-import ItemCard from "@/components/dashboard/ItemCard";
+import CollectionItemCard from "@/components/dashboard/CollectionItemCard";
 import { ItemDrawerProvider } from "@/components/dashboard/ItemDrawer";
 import { getCollectionById } from "@/lib/db/collections";
 import { getItemsByCollection, ITEM_LIST_LIMIT } from "@/lib/db/items";
@@ -54,12 +54,12 @@ async function CollectionItems({ id }: { id: string }) {
         <div className="flex min-h-[50vh] animate-in flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-edge bg-card/50 p-8 text-center fade-in duration-500 motion-reduce:animate-none">
           <Folder className="size-8 text-muted-foreground" />
           <h2 className="heading text-lg">No items yet</h2>
-          <p className="max-w-sm text-sm text-muted-foreground">Add this collection when you create or edit an item.</p>
+          <p className="max-w-sm text-sm text-muted-foreground">Use Add items above, or pick this collection when you create or edit an item.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {items.map((item, index) => (
-            <ItemCard key={item.id} item={item} index={index} />
+            <CollectionItemCard key={item.id} collectionId={collection.id} item={item} index={index} />
           ))}
         </div>
       )}

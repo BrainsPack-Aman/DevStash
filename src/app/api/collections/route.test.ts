@@ -55,8 +55,14 @@ describe("POST /api/collections", () => {
     vi.mocked(createCollection).mockResolvedValue(created as never);
     const response = await call({ name: " A ", description: "d", userId: "other" });
     expect(response.status).toBe(201);
-    expect(createCollection).toHaveBeenCalledWith("u1", { name: "A", description: "d" });
+    expect(createCollection).toHaveBeenCalledWith("u1", { name: "A", description: "d", itemIds: [] });
     expect(await response.json()).toEqual({ success: true, data: created });
+  });
+
+  it("passes the chosen item ids on, without duplicates", async () => {
+    vi.mocked(createCollection).mockResolvedValue({ id: "c1" } as never);
+    await call({ name: "A", itemIds: ["i1", "i2", "i1"] });
+    expect(createCollection).toHaveBeenCalledWith("u1", { name: "A", description: null, itemIds: ["i1", "i2"] });
   });
 
   it("answers 500 when saving fails", async () => {

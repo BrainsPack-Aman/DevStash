@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { getItemOptions } from "@/actions/collections";
 import { useAddCreatedCollection } from "@/components/dashboard/CreatedCollections";
+import ItemPicker from "@/components/dashboard/ItemPicker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,10 +19,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { COLLECTION_LIMITS } from "@/lib/collection-schemas";
-import { FAILED_MESSAGE } from "@/lib/safe-action";
+import { FAILED_MESSAGE, safeAction } from "@/lib/safe-action";
 import { ITEM_TOASTER_ID } from "@/lib/toaster";
 import type { FieldErrors } from "@/types/auth";
-import type { CreateCollectionResponse } from "@/types/dashboard";
+import type { CreateCollectionResponse, ItemOption } from "@/types/dashboard";
 
 const textareaClass =
   "w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
@@ -32,12 +34,12 @@ interface NewCollectionDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-async function postCollection(name: string, description: string): Promise<CreateCollectionResponse> {
+async function postCollection(name: string, description: string, itemIds: string[]): Promise<CreateCollectionResponse> {
   try {
     const response = await fetch("/api/collections", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, description }),
+      body: JSON.stringify({ name, description, itemIds }),
     });
     return (await response.json()) as CreateCollectionResponse;
   } catch {
@@ -50,19 +52,36 @@ export default function NewCollectionDialog({ open, onOpenChange }: NewCollectio
   const addCreatedCollection = useAddCreatedCollection();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [itemOptions, setItemOptions] = useState<ItemOption[] | null>(null);
+  const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, startTransition] = useTransition();
 
   function reset() {
     setName("");
     setDescription("");
+    setSelectedItems(new Set());
     setErrors({});
   }
+
+  // The top bar opens the dialog, so load the user's items whenever it becomes open.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    void safeAction(() => getItemOptions()).then((result) => {
+      // A failed load only means no picker: the collection can still be created empty.
+      if (!cancelled) setItemOptions(result.success ? result.data : []);
+    });
+    return () => {
+      cancelled = true;
+      setItemOptions(null);
+    };
+  }, [open]);
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
     startTransition(async () => {
-      const result = await postCollection(name, description);
+      const result = await postCollection(name, description, [...selectedItems]);
       if (!result.success) {
         setErrors(result.fieldErrors ?? {});
         toast.error(result.error, { toasterId: ITEM_TOASTER_ID });
@@ -121,6 +140,17 @@ export default function NewCollectionDialog({ open, onOpenChange }: NewCollectio
               onChange={(e) => setDescription(e.target.value)}
             />
             {errors.description && <p className="text-xs text-destructive">{errors.description}</p>}
+          </div>
+
+          <div className="space-y-1.5">
+            <span className={labelClass}>Items (optional)</span>
+            <ItemPicker
+              options={itemOptions}
+              selected={selectedItems}
+              onChange={setSelectedItems}
+              disabled={pending}
+              emptyText="You have no items yet."
+            />
           </div>
 
           <DialogFooter>

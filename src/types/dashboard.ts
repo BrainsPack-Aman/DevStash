@@ -85,3 +85,10 @@ export interface ItemDetail extends DashboardItem {
 export type CreateCollectionResponse =
   | { success: true; data: DashboardCollection }
   | { success: false; error: string; fieldErrors?: FieldErrors; rateLimited?: boolean };
+
+/** An item as the collection item pickers list it. */
+export interface ItemOption {
+  id: string;
+  title: string;
+  type: { name: string; icon: string; color: string };
+}

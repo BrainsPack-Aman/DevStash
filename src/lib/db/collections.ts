@@ -1,8 +1,10 @@
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import type { CollectionTypeSummary, DashboardCollection } from "@/types/dashboard";
+import type { CollectionTypeSummary, DashboardCollection, ItemOption } from "@/types/dashboard";
 
 export const RECENT_COLLECTIONS_LIMIT = 6;
+/** Most items a collection picker lists. */
+export const ITEM_OPTIONS_LIMIT = 500;
 
 /** How many items of each type the collections hold, counted by the database. */
 async function countItemsByType(collectionIds: string[]) {
@@ -114,24 +116,96 @@ export async function getCollectionStats(userId: string): Promise<{
   return { totalCollections, favoriteCollections };
 }
 
-/** Creates a collection owned by the user; a new collection holds no items yet. */
+/** Ids from `ids` of items that belong to the user, so someone else's item is never linked. */
+async function ownedItemIds(
+  tx: Pick<typeof prisma, "item">,
+  userId: string,
+  ids: string[],
+): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await tx.item.findMany({ where: { userId, id: { in: ids } }, select: { id: true } });
+  return rows.map((row) => row.id);
+}
+
+/** Creates a collection owned by the user, holding the given items of theirs (none by default). */
 export async function createCollection(
   userId: string,
-  input: { name: string; description: string | null },
+  input: { name: string; description: string | null; itemIds?: string[] },
 ): Promise<DashboardCollection> {
+  const itemIds = await ownedItemIds(prisma, userId, input.itemIds ?? []);
   const collection = await prisma.collection.create({
-    data: { userId, name: input.name, description: input.description },
+    data: {
+      userId,
+      name: input.name,
+      description: input.description,
+      ...(itemIds.length > 0 && { items: { create: itemIds.map((itemId) => ({ itemId })) } }),
+    },
   });
   return {
     id: collection.id,
     name: collection.name,
     description: collection.description ?? "",
     isFavorite: collection.isFavorite,
-    itemCount: 0,
+    itemCount: itemIds.length,
     updatedAt: collection.updatedAt.toISOString(),
     primaryType: null,
     types: [],
   };
+}
+
+/**
+ * The user's items for a picker, newest first. With a collection id, only the items that are not
+ * in it yet. Null when that collection does not exist or is someone else's.
+ */
+export async function listItemOptions(userId: string, collectionId?: string): Promise<ItemOption[] | null> {
+  if (collectionId && !(await prisma.collection.findFirst({ where: { id: collectionId, userId }, select: { id: true } }))) {
+    return null;
+  }
+  const rows = await prisma.item.findMany({
+    where: { userId, ...(collectionId && { collections: { none: { collectionId } } }) },
+    orderBy: { createdAt: "desc" },
+    take: ITEM_OPTIONS_LIMIT,
+    select: { id: true, title: true, itemType: { select: { name: true, icon: true, color: true } } },
+  });
+  return rows.map((row) => ({ id: row.id, title: row.title, type: row.itemType }));
+}
+
+/**
+ * Puts the user's items in one of their collections; items already in it are skipped and items
+ * that are not the user's are dropped. Returns how many were added, or null when the collection
+ * does not exist or is someone else's.
+ */
+export async function addItemsToCollection(
+  userId: string,
+  collectionId: string,
+  itemIds: string[],
+): Promise<number | null> {
+  return prisma.$transaction(async (tx) => {
+    const collection = await tx.collection.findFirst({ where: { id: collectionId, userId }, select: { id: true } });
+    if (!collection) return null;
+    const owned = await ownedItemIds(tx, userId, itemIds);
+    const { count } = await tx.itemCollection.createMany({
+      data: owned.map((itemId) => ({ itemId, collectionId })),
+      skipDuplicates: true,
+    });
+    // Touching the collection moves it to the top of "recently updated".
+    if (count > 0) await tx.collection.update({ where: { id: collectionId }, data: { updatedAt: new Date() } });
+    return count;
+  });
+}
+
+/**
+ * Takes an item out of one of the user's collections. Only the link goes; the item stays. False
+ * when the collection does not exist or is someone else's.
+ */
+export async function removeItemFromCollection(userId: string, collectionId: string, itemId: string): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const collection = await tx.collection.findFirst({ where: { id: collectionId, userId }, select: { id: true } });
+    if (!collection) return false;
+    await tx.itemCollection.deleteMany({ where: { collectionId, itemId } });
+    await tx.collection.update({ where: { id: collectionId }, data: { updatedAt: new Date() } });
+    return true;
+  });
 }
 
 /**

@@ -1,11 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { deleteCollection, updateCollection } from "@/actions/collections";
+import {
+  addItemsToCollection,
+  deleteCollection,
+  getItemOptions,
+  removeItemFromCollection,
+  updateCollection,
+} from "@/actions/collections";
 import { auth } from "@/auth";
-import { deleteCollection as deleteCollectionInDb, updateCollection as updateCollectionInDb } from "@/lib/db/collections";
+import {
+  addItemsToCollection as addItemsToCollectionInDb,
+  deleteCollection as deleteCollectionInDb,
+  listItemOptions,
+  removeItemFromCollection as removeItemFromCollectionInDb,
+  updateCollection as updateCollectionInDb,
+} from "@/lib/db/collections";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
-vi.mock("@/lib/db/collections", () => ({ updateCollection: vi.fn(), deleteCollection: vi.fn() }));
+vi.mock("@/lib/db/collections", () => ({
+  updateCollection: vi.fn(),
+  deleteCollection: vi.fn(),
+  addItemsToCollection: vi.fn(),
+  removeItemFromCollection: vi.fn(),
+  listItemOptions: vi.fn(),
+}));
 
 const signedIn = () => vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
 
@@ -78,5 +96,85 @@ describe("deleteCollection", () => {
     signedIn();
     vi.mocked(deleteCollectionInDb).mockRejectedValue(new Error("db"));
     expect((await deleteCollection("c1")).success).toBe(false);
+  });
+});
+
+describe("addItemsToCollection", () => {
+  it("refuses when signed out", async () => {
+    vi.mocked(auth).mockResolvedValue(null as never);
+    expect((await addItemsToCollection("c1", ["i1"])).success).toBe(false);
+    expect(addItemsToCollectionInDb).not.toHaveBeenCalled();
+  });
+
+  it("refuses an empty choice without touching the database", async () => {
+    signedIn();
+    expect(await addItemsToCollection("c1", [])).toEqual({ success: false, error: "Choose at least one item." });
+    expect(addItemsToCollectionInDb).not.toHaveBeenCalled();
+  });
+
+  it("adds de-duplicated ids for the session user", async () => {
+    signedIn();
+    vi.mocked(addItemsToCollectionInDb).mockResolvedValue(2);
+    expect(await addItemsToCollection("c1", ["i1", "i2", "i1"])).toEqual({ success: true, added: 2 });
+    expect(addItemsToCollectionInDb).toHaveBeenCalledWith("u1", "c1", ["i1", "i2"]);
+  });
+
+  it("reports a collection that is not the user's as not found", async () => {
+    signedIn();
+    vi.mocked(addItemsToCollectionInDb).mockResolvedValue(null);
+    expect(await addItemsToCollection("c9", ["i1"])).toEqual({ success: false, error: "Collection not found." });
+  });
+
+  it("answers a database failure with an error", async () => {
+    signedIn();
+    vi.mocked(addItemsToCollectionInDb).mockRejectedValue(new Error("db"));
+    expect((await addItemsToCollection("c1", ["i1"])).success).toBe(false);
+  });
+});
+
+describe("removeItemFromCollection", () => {
+  it("refuses when signed out", async () => {
+    vi.mocked(auth).mockResolvedValue(null as never);
+    expect((await removeItemFromCollection("c1", "i1")).success).toBe(false);
+    expect(removeItemFromCollectionInDb).not.toHaveBeenCalled();
+  });
+
+  it("removes for the session user", async () => {
+    signedIn();
+    vi.mocked(removeItemFromCollectionInDb).mockResolvedValue(true);
+    expect(await removeItemFromCollection("c1", "i1")).toEqual({ success: true });
+    expect(removeItemFromCollectionInDb).toHaveBeenCalledWith("u1", "c1", "i1");
+  });
+
+  it("reports a collection that is not the user's as not found", async () => {
+    signedIn();
+    vi.mocked(removeItemFromCollectionInDb).mockResolvedValue(false);
+    expect(await removeItemFromCollection("c9", "i1")).toEqual({ success: false, error: "Collection not found." });
+  });
+
+  it("answers a database failure with an error", async () => {
+    signedIn();
+    vi.mocked(removeItemFromCollectionInDb).mockRejectedValue(new Error("db"));
+    expect((await removeItemFromCollection("c1", "i1")).success).toBe(false);
+  });
+});
+
+describe("getItemOptions", () => {
+  it("refuses when signed out", async () => {
+    vi.mocked(auth).mockResolvedValue(null as never);
+    expect((await getItemOptions()).success).toBe(false);
+  });
+
+  it("returns the options for the session user", async () => {
+    signedIn();
+    vi.mocked(listItemOptions).mockResolvedValue([{ id: "i1" }] as never);
+    expect(await getItemOptions("c1")).toEqual({ success: true, data: [{ id: "i1" }] });
+    expect(listItemOptions).toHaveBeenCalledWith("u1", "c1");
+  });
+
+  it("reports a collection that is not the user's as not found", async () => {
+    signedIn();
+    vi.mocked(listItemOptions).mockResolvedValue(null);
+    expect(await getItemOptions("c9")).toEqual({ success: false, error: "Collection not found." });
   });
 });
