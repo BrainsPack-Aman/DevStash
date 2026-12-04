@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
 import { CreatedItemCards } from "@/components/dashboard/CreatedItemCards";
+import FileRow from "@/components/dashboard/FileRow";
 import ItemCard from "@/components/dashboard/ItemCard";
 import { ItemDrawerProvider } from "@/components/dashboard/ItemDrawer";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
@@ -42,6 +43,14 @@ async function ItemsOfType({ slug }: { slug: string }) {
             When you add a {typeName}, it will show up here.
           </p>
         </div>
+      ) : slug === "files" ? (
+        // Files read like a drive: one row per file, not a grid of cards.
+        <ul className="flex flex-col gap-2">
+          <CreatedItemCards existingIds={items.map((item) => item.id)} typeName={type.name} asRows />
+          {items.map((item, index) => (
+            <FileRow key={item.id} item={item} index={index} />
+          ))}
+        </ul>
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           <CreatedItemCards existingIds={items.map((item) => item.id)} typeName={type.name} />
@@ -57,6 +66,7 @@ async function ItemsOfType({ slug }: { slug: string }) {
 export default function ItemsTypePage({ params }: PageProps<"/items/[type]">) {
   return (
     <Suspense
+      // Not tied to the type: reading params here would make the fallback itself wait for them.
       fallback={
         <div className="mx-auto grid max-w-6xl grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }, (_, i) => (

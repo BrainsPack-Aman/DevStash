@@ -59,6 +59,10 @@ export interface DashboardItem {
   createdAt: string;
   type: { name: string; icon: string; color: string };
   tags: string[];
+  // Set for file and image items.
+  fileName?: string | null;
+  fileSize?: number | null;
+  fileFormat?: string | null;
 }
 
 // One item with everything the drawer shows, fetched on click.

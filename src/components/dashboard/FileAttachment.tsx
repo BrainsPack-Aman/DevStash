@@ -5,6 +5,7 @@ import { Download, FileText, ImageOff } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { downloadItemFile } from "@/lib/download-file";
 import { formatBytes } from "@/lib/file-types";
 import { ITEM_TOASTER_ID } from "@/lib/toaster";
 import type { ItemDetail } from "@/types/dashboard";
@@ -18,29 +19,14 @@ export default function FileAttachment({ item }: { item: ItemDetail }) {
 
   async function download() {
     setDownloading(true);
-    try {
-      // Fetched first (not a plain link) so a missing file shows a message instead of an error page.
-      const response = await fetch(url);
-      if (!response.ok) {
-        if (response.status === 404) setUnavailable(true);
-        toast.error(
-          response.status === 404 ? "This file is no longer available." : "The file could not be downloaded.",
-          { toasterId: ITEM_TOASTER_ID },
-        );
-        return;
-      }
-      const blobUrl = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = blobUrl;
-      link.download = name;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
-    } catch {
-      toast.error("The file could not be downloaded.", { toasterId: ITEM_TOASTER_ID });
-    } finally {
-      setDownloading(false);
+    const result = await downloadItemFile(item.id, name);
+    setDownloading(false);
+    if (result === "missing") setUnavailable(true);
+    if (result !== "ok") {
+      toast.error(
+        result === "missing" ? "This file is no longer available." : "The file could not be downloaded.",
+        { toasterId: ITEM_TOASTER_ID },
+      );
     }
   }
 
