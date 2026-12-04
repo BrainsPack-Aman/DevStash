@@ -1,34 +1,20 @@
-# Current Feature: Add Items to Collections
+# Current Feature
 
-Let a user add an item to one or several of their collections from the New item dialog and the item edit form.
+<!-- feature name and short description -->
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-In Progress
+Not Started
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
-- A collections multi-select input in the New item dialog and in the item edit form (drawer), listing the signed-in user's collections
-- An item can be in no collection, one, or many (the existing `ItemCollection` join table)
-- The create and update paths take the chosen collection ids and save them with the item in the same transaction
-- Collection ids are validated on the server: only collections owned by the signed-in user are accepted; foreign or unknown ids are ignored or rejected, never linked
-- Editing replaces the item's collection links with the selection (add and remove); the drawer shows the updated collections right after saving
-- The available collections come from the server (`getAllCollections` in `lib/db`), passed down from the shell, with no new client-side fetching
-- After saving, the page refreshes so collection item counts (sidebar, cards) update
-- Unit tests for the schema changes and the db and action logic
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Do not build the collection pages yet; only the input and saving the links.
-- No migration expected: `ItemCollection` already exists. Check its composite key and cascade rules in `prisma/schema.prisma`.
-- Follow the existing item patterns (`createItemSchema` / `updateItemSchema` in `src/lib/item-schemas.ts`, `createItem` / `updateItem` in `src/lib/db/items.ts` and `src/actions/items.ts`).
-- `ItemDetail.collections` already returns `{ id, name }[]`; reuse it to preselect in the edit form.
 
 ## History
 
@@ -86,3 +72,5 @@ In Progress
 - **Per-user lists, file previews and card actions (branch `feature/image-gallery-view`):** The image gallery spec (`context/features/image-display-spec.md`) was built and then dropped at the user's request; `/items/images` keeps the regular `ItemCard` grid. What shipped instead: **Per-user data:** the dashboard, `/items/[type]`, the sidebar counts and `GET /api/items/[id]` no longer read the seeded demo user; every list query in `src/lib/db/items.ts` and `src/lib/db/collections.ts` now takes the signed-in user's id (`requireUserId` in `src/lib/session-user.ts`), so items a user creates (including uploads) show after a refresh and another user's item answers 404. **Cards:** file and image cards show a small square (`FilePreviewSquare.tsx`: an image thumbnail through the download proxy, or an icon by extension via `FileTypeIcon.tsx`, also used by `FileRow`), a `name · FORMAT · size` line and a minimum height (`min-h-36`); every card with text or a URL has a copy button at the bottom right (copies the content or URL), and file and image cards have a download icon in the same place (`downloadItemFile`, toast when the file is missing); both stop propagation so the drawer does not open. **Drawer:** PDFs show in an embedded viewer (`?inline=1`, served with `frame-ancestors 'self'` and no sandbox) and text files show their first 20 KB as plain text (`?text=1`, sandboxed), both through the download route; other files stay download-only. No migration. Unit tested (600 tests in total). Open follow-ups: none of it was tried in a browser, PDF cards show only an icon (a real first-page thumbnail needs `pdf.js` or storing PDFs as Cloudinary images), the dashboard welcome heading still uses the mock user's name, the image thumbnails load one request per card with no caching (`Cache-Control: private, no-store`), and the new card buttons and `FileAttachment` previews have no unit tests (components are not tested in this project).
 
 - **Collection create:** A "New collection" button in the top bar (desktop and mobile) opens a modal (`NewCollectionDialog.tsx`) with a required name and an optional description. It posts to `POST /api/collections` (`src/app/api/collections/route.ts`), which reads the owner from the session, validates with Zod (`src/lib/collection-schemas.ts`), is rate limited (`createCollection`, 20 per 10 minutes) and calls `createCollection` in `src/lib/db/collections.ts`. Success and failure show a toast, and `router.refresh()` brings the sidebar, dashboard cards and stats up to date. No migration (`Collection.description` already existed). **Auth fixes found while testing in the browser:** changing the password sent the user to sign-in, because the server action's re-sign-in could not work (the page it re-rendered still read the old cookie); the browser now signs in again with `next-auth/react` after the action (`ChangePasswordForm` takes the email as a prop). The session-version check now asks the database before ending a session newer than its 10 second cache, and the dashboard reads the session inside Suspense (neutral heading placeholder) so its dev console error is gone. Unit tested (650 tests in total). Open follow-ups: the New collection dialog was not tried in a browser, the password change was not checked for signing out other devices, and the other `/profile` navigation warning from Next's dev check did not reproduce on a direct load.
+
+- **Add items to collections:** The New item dialog and the item edit form (drawer) have a Collections row of toggle chips (`src/components/dashboard/CollectionPicker.tsx`, `aria-pressed`, scrollable when long) listing the user's collections; an item can be in none, one or many (the existing `ItemCollection` table, no migration). `collectionIds` is a new field of `createItemSchema`, `createFileItemSchema` (default `[]`) and `updateItemSchema` (optional: left out, an item's collections stay as they are; given, even empty, they replace them), de-duplicated and capped at 50 (`src/lib/item-schemas.ts`). `createItem` and `updateItem` in `src/lib/db/items.ts` keep only ids of collections the signed-in user owns (`ownedCollectionIds`, one query, skipped when none were chosen), so a foreign or unknown id is dropped, never linked; on update the links are replaced in the same transaction; `createFileItem` passes the ids through. The forms read the user's collections from `CollectionOptions.tsx`, a context filled by `AppShell` from `getAllCollections`, so there is no new client-side fetching. **Instant display (fix):** a new collection used to appear in the sidebar, dashboard cards and pickers only after the `router.refresh()` that follows a create finished, about 4 seconds after the toast against the remote database in dev. `CreatedCollections.tsx` now keeps the collections created in this session (`NewCollectionDialog` adds the one the API returns), `DashboardShell`, `CollectionOptions` and the dashboard's Recent collections (`CreatedCollectionCards`) merge them in first (`mergeCreatedCollections` in `src/lib/merge-collections.ts`) and step aside once the server list has them, so the toast, sidebar entry and card now appear together (about 1 s) with no duplicates after the refresh. Unit tested (667 tests in total) and tried in a browser as the demo user: create with two collections, edit swapping them, persistence after a reload, delete of the item, and the timing of a new collection (its four test collections were deleted from the development branch). Open follow-ups: collection pages and per-collection item counts are not built, so counts in the sidebar and the stats cards still update only when the refresh arrives, a collection created in this session is not removed from the picker if deleted elsewhere (there is no collection delete yet), the New item dialog is now taller and was not checked at phone height, and the File and Image types were not tried with collections in a browser (only unit tested).
