@@ -19,6 +19,9 @@ const itemSelect = {
   isFavorite: true,
   isPinned: true,
   createdAt: true,
+  fileName: true,
+  fileSize: true,
+  fileFormat: true,
   itemType: { select: { name: true, icon: true, color: true } },
   tags: { select: { tag: { select: { name: true } } } },
 } as const;
@@ -48,6 +51,9 @@ function toDashboardItem(row: ItemRow): DashboardItem {
     createdAt: row.createdAt.toISOString(),
     type: row.itemType,
     tags: row.tags.map(({ tag }) => tag.name).sort(),
+    fileName: row.fileName,
+    fileSize: row.fileSize,
+    fileFormat: row.fileFormat,
   };
 }
 
@@ -61,9 +67,6 @@ export async function getRecentItems(limit = RECENT_ITEMS_LIMIT): Promise<Dashbo
 
 const itemDetailSelect = {
   ...itemSelect,
-  fileName: true,
-  fileSize: true,
-  fileFormat: true,
   fileMimeType: true,
   fileResourceType: true,
   updatedAt: true,

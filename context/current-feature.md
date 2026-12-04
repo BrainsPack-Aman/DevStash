@@ -1,20 +1,26 @@
-# Current Feature
+# Current Feature: File List View
 
-<!-- feature name and short description -->
+Display `/items/files` as a single-column list (like Google Drive or Dropbox) instead of grid cards. Spec: `context/features/file-display-spec.md`.
 
 ## Status
 
-<!-- Not started | In Progress | Completed -->
-
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Goals and Requirements -->
+- `/items/files` shows a single-column list of rows instead of the card grid
+- Each row shows: file icon (by extension), file name, file size, upload date and a download button
+- Row hover highlight
+- Clicking a row opens the ItemDrawer
+- The download button downloads the file directly and stops propagation (does not open the drawer)
+- Responsive: on mobile, the info stacks vertically
 
 ## Notes
 
-<!-- Any extra notes -->
+- Applies to the Files list only; other item types keep the grid (`/items/images` is not part of this spec).
+- File name, size and format come from `fileName`, `fileSize` and `fileFormat`; the list query (`getItemsByType` / `DashboardItem`) does not select them yet, so it needs extending.
+- Download goes through the existing proxy `GET /api/items/[id]/download` (see `FileAttachment.tsx`), which already handles missing files.
+- Rows open the drawer through the existing `useOpenItem` hook; deleted and newly created items should still show or hide at once (`useIsItemDeleted`, `CreatedItemCards`).
 
 ## History
 
