@@ -9,12 +9,12 @@ import { ItemDrawerProvider } from "@/components/dashboard/ItemDrawer";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import { itemColorVar, itemTintStyle } from "@/lib/item-type-colors";
 import { requireUserId } from "@/lib/session-user";
-import { getItemsByType, getSystemItemTypeBySlug } from "@/lib/db/items";
+import { getItemsByType, getSystemItemTypeBySlug, ITEM_LIST_LIMIT } from "@/lib/db/items";
 
 async function ItemsOfType({ slug }: { slug: string }) {
   await connection();
   const userId = await requireUserId();
-  const [type, items] = await Promise.all([getSystemItemTypeBySlug(slug), getItemsByType(userId, slug)]);
+  const [type, { items, total }] = await Promise.all([getSystemItemTypeBySlug(slug), getItemsByType(userId, slug)]);
   // Any other slug is not an item type.
   if (!type) notFound();
 
@@ -28,7 +28,8 @@ async function ItemsOfType({ slug }: { slug: string }) {
           {type.name}s
         </h1>
         <p className="text-muted-foreground">
-          {items.length} {items.length === 1 ? typeName : `${typeName}s`}
+          {total} {total === 1 ? typeName : `${typeName}s`}
+          {total > items.length && ` · showing the newest ${ITEM_LIST_LIMIT}`}
         </p>
       </header>
 

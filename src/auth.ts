@@ -9,6 +9,7 @@ import { verifyCredentials } from "@/lib/credentials";
 import { setUserImageIfMissing } from "@/lib/db/users";
 import { canSignInWithGitHub } from "@/lib/github-link";
 import { prisma } from "@/lib/prisma";
+import { checkSessionToken } from "@/lib/session-version";
 
 // Swap the placeholder from auth.config.ts for the real password check.
 const providers = authConfig.providers.map((provider) =>
@@ -41,6 +42,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return (await canSignInWithGitHub(user.email)) || `${SIGN_IN_PATH}?error=OAuthAccountNotLinked`;
     },
     redirect: redirectAfterSignIn,
+    // Sessions are JWTs, which nothing could end early. Each carries the user's session version, and
+    // one for a deleted user or an outdated version is dropped, so a changed or reset password
+    // signs out the other devices.
+    jwt({ token, user }) {
+      return checkSessionToken(token, user?.id, Boolean(user));
+    },
     // The token subject is the database user id.
     session({ session, token }) {
       if (token.sub) {

@@ -10,8 +10,7 @@ import StatsCards from "@/components/dashboard/StatsCards";
 import TypingHeading from "@/components/dashboard/TypingHeading";
 import { getCollectionStats, getRecentCollections } from "@/lib/db/collections";
 import { getItemStats, getPinnedItems, getRecentItems } from "@/lib/db/items";
-import { requireUserId } from "@/lib/session-user";
-import { currentUser } from "@/lib/mock-data";
+import { requireUser, requireUserId } from "@/lib/session-user";
 import { getWelcomeMessages } from "@/lib/welcome-messages";
 
 // Shared by the heading and the stats cards, so a request counts only once.
@@ -82,8 +81,13 @@ function CardsSkeleton({ count, className }: { count: number; className: string 
   );
 }
 
-export default function DashboardPage() {
-  const firstName = currentUser.name.split(" ")[0];
+// The greeting uses the first word of the name, or the part of the email before the "@".
+function firstNameOf(user: { name?: string | null; email?: string | null }): string {
+  return user.name?.trim().split(/\s+/)[0] || user.email?.split("@")[0] || "there";
+}
+
+export default async function DashboardPage() {
+  const firstName = firstNameOf(await requireUser());
 
   return (
     <ItemDrawerProvider>

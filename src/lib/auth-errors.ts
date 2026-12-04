@@ -4,6 +4,9 @@ export const EMAIL_NOT_VERIFIED_MESSAGE = "Verify your email before signing in."
 // The `code` on the Auth.js error for a correct password on an unverified account.
 export const EMAIL_NOT_VERIFIED_CODE = "email_not_verified";
 
+// The `code` on the Auth.js error when too many sign-in attempts were made.
+export const RATE_LIMITED_CODE = "rate_limited";
+
 const MESSAGES: Record<string, string> = {
   CredentialsSignin: INVALID_CREDENTIALS_MESSAGE,
   // GitHub returned an email that already belongs to a password account.

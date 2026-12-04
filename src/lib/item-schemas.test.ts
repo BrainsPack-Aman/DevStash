@@ -21,6 +21,15 @@ describe("updateItemSchema", () => {
     expect(updateItemSchema.safeParse({ ...base, url: "not a url" }).success).toBe(false);
   });
 
+  it.each(["javascript:alert(1)", "data:text/html,<script>alert(1)</script>", "ftp://example.com/file", "file:///etc/passwd"])(
+    "refuses %s: only http and https addresses are links",
+    (url) => expect(updateItemSchema.safeParse({ ...base, url }).success).toBe(false),
+  );
+
+  it("accepts http addresses too", () => {
+    expect(updateItemSchema.safeParse({ ...base, url: "http://example.com" }).success).toBe(true);
+  });
+
   it("treats a blank URL as none", () => {
     expect(updateItemSchema.parse({ ...base, url: "  " }).url).toBeNull();
   });

@@ -9,6 +9,7 @@ import {
   replaceVerificationToken,
 } from "@/lib/db/verification-tokens";
 import { sendEmail } from "@/lib/email";
+import { forgetSessionVersion } from "@/lib/session-version";
 import { BCRYPT_ROUNDS } from "@/lib/password";
 import { buildPasswordResetEmail, RESET_TOKEN_LIFETIME_HOURS } from "@/lib/password-reset-email";
 import { cooldownThreshold, createToken, hashToken } from "@/lib/verification-token";
@@ -102,6 +103,7 @@ export async function completePasswordReset(
 
   // Set the password first: if this fails, the link still works for another try.
   await setUserPassword(user.id, await hash(password, BCRYPT_ROUNDS));
+  forgetSessionVersion(user.id);
   await deleteVerificationToken(tokenHash);
   return "success";
 }

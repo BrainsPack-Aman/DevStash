@@ -51,7 +51,10 @@ export interface DashboardItem {
   title: string;
   description: string;
   contentType: "TEXT" | "URL" | "FILE";
+  /** In a list, only the first characters (see `contentTruncated`); the full text in an ItemDetail. */
   content: string | null;
+  /** True when `content` was cut for a list; the full text comes from `/api/items/[id]`. */
+  contentTruncated?: boolean;
   language: string | null;
   url: string | null;
   isFavorite: boolean;

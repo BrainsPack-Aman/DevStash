@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { auth } from "@/auth";
+import { auth, signIn } from "@/auth";
 import {
   changePassword as changeUserPassword,
   deleteAccount as deleteUserAccount,
@@ -22,7 +22,8 @@ export async function changePassword(
   formData: FormData,
 ): Promise<ChangePasswordState> {
   // The account always comes from the session, never from the form.
-  const userId = (await auth())?.user?.id;
+  const session = await auth();
+  const userId = session?.user?.id;
   if (!userId) {
     return { success: false, error: SIGNED_OUT_MESSAGE };
   }
@@ -46,6 +47,19 @@ export async function changePassword(
 
   switch (result) {
     case "success":
+      // The change ended every session, this one included. Sign in again with the new password so
+      // only the other devices are signed out. If that fails, the next page asks to sign in.
+      if (session.user?.email) {
+        try {
+          await signIn("credentials", {
+            email: session.user.email.toLowerCase(),
+            password: parsed.data.password,
+            redirect: false,
+          });
+        } catch (error) {
+          console.error("Signing in again after the password change failed:", error);
+        }
+      }
       return { success: true };
     case "wrong-password":
       return { success: false, fieldErrors: { currentPassword: "Current password is incorrect." } };

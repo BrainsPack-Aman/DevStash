@@ -174,6 +174,25 @@ export async function deleteAsset(publicId: string, resourceType: CloudinaryReso
   }
 }
 
+/**
+ * Deletes every asset a user has uploaded, attached to an item or not (their whole folder for
+ * images and for files). Throws when Cloudinary fails, so the caller can stop before the
+ * references are lost.
+ */
+export async function deleteUserAssets(userId: string): Promise<void> {
+  for (const kind of ["image", "file"] as const) {
+    // One call removes up to 1000 assets and reports `partial` when more are left.
+    for (let round = 0; round < 100; round++) {
+      const result = await client().api.delete_resources_by_prefix(userUploadPrefix(userId, kind), {
+        resource_type: UPLOAD_KINDS[kind].resourceType,
+        type: "authenticated",
+        invalidate: true,
+      });
+      if (!result.partial) break;
+    }
+  }
+}
+
 /** A short-lived signed delivery URL, for the server to fetch from. Never sent to the browser. */
 export function signedAssetUrl(
   publicId: string,

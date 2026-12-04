@@ -2,8 +2,10 @@ import { compare, hash } from "bcryptjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { changePassword, deleteAccount, setPassword } from "@/lib/account";
+import { deleteUserAssets, isCloudinaryConfigured } from "@/lib/cloudinary";
 import { deleteUserById, findUserPasswordHash, setUserPassword, setUserPasswordIfNone } from "@/lib/db/users";
 
+vi.mock("@/lib/cloudinary", () => ({ deleteUserAssets: vi.fn(), isCloudinaryConfigured: vi.fn() }));
 vi.mock("@/lib/db/users", () => ({
   deleteUserById: vi.fn(),
   findUserPasswordHash: vi.fn(),
@@ -68,8 +70,32 @@ describe("setPassword", () => {
 });
 
 describe("deleteAccount", () => {
-  it("deletes the user by id", async () => {
+  it("removes the user's uploaded files first, then deletes the user", async () => {
+    vi.mocked(isCloudinaryConfigured).mockReturnValue(true);
+    const order: string[] = [];
+    vi.mocked(deleteUserAssets).mockImplementation(async () => void order.push("files"));
+    vi.mocked(deleteUserById).mockImplementation(async () => void order.push("user"));
+
     await deleteAccount("u1");
+
+    expect(deleteUserAssets).toHaveBeenCalledWith("u1");
+    expect(order).toEqual(["files", "user"]);
+  });
+
+  it("keeps the account when the files cannot be removed", async () => {
+    vi.mocked(isCloudinaryConfigured).mockReturnValue(true);
+    vi.mocked(deleteUserAssets).mockRejectedValue(new Error("Cloudinary is down"));
+
+    await expect(deleteAccount("u1")).rejects.toThrow("Cloudinary is down");
+    expect(deleteUserById).not.toHaveBeenCalled();
+  });
+
+  it("deletes the user by id when uploads are not set up", async () => {
+    vi.mocked(isCloudinaryConfigured).mockReturnValue(false);
+
+    await deleteAccount("u1");
+
+    expect(deleteUserAssets).not.toHaveBeenCalled();
     expect(deleteUserById).toHaveBeenCalledWith("u1");
   });
 });

@@ -31,6 +31,9 @@ model User {
   emailVerified  DateTime?
   image          String?
   hashedPassword String? // for email/password sign-in
+  // Goes up whenever the password changes. Every session carries the number it was issued
+  // under, so changing or resetting a password signs out the other devices (see src/auth.ts).
+  sessionVersion Int @default(0)
 
   // Billing
   isPro                Boolean @default(false)
