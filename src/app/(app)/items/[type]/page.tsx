@@ -29,7 +29,7 @@ async function ItemsOfType({ slug }: { slug: string }) {
         </h1>
         <p className="text-muted-foreground">
           {total} {total === 1 ? typeName : `${typeName}s`}
-          {total > items.length && ` · showing the newest ${ITEM_LIST_LIMIT}`}
+          {total > items.length && ` Â· showing the newest ${ITEM_LIST_LIMIT}`}
         </p>
       </header>
 
