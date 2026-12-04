@@ -1,30 +1,20 @@
-# Current Feature: Collection Create
+# Current Feature
 
-A "New collection" button in the top bar opens a modal to create a user-scoped collection with a name and description.
+<!-- feature name and short description -->
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-In Progress
+Not Started
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
-- "New collection" button in the top bar opens a modal (name required, description optional)
-- Collections are user-scoped: the owner always comes from the session
-- `createCollection` in `src/lib/db/collections.ts`; lists are still fetched in server components via `lib/db`
-- `POST /api/collections` for the client-side call, with auth, rate limit and Zod validation
-- Toast on success and on failure
-- After saving, the sidebar, dashboard cards and stats show the new collection (`router.refresh()`)
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- Follows the item patterns, but the client calls an API route (not a server action), as requested.
-- `Collection.description` already exists in the schema, so no migration is needed.
 
 ## History
 
@@ -80,3 +70,5 @@ In Progress
 - **File list view:** `/items/files` now shows one row per file instead of the card grid (`src/components/dashboard/FileRow.tsx`, used by `src/app/(app)/items/[type]/page.tsx` for the `files` slug only; other types, including images, keep the grid). A row has an icon chosen by extension (`src/lib/file-icons.ts`), the title (and the stored file name when it differs), size, upload date and a Download button; it highlights on hover, opens the item drawer on click, Enter or Space, and stacks its info vertically on phones. The Download button stops propagation and downloads straight away through the download proxy (`src/lib/download-file.ts`, now shared with `FileAttachment`), with a toast when the file is missing or fails. Deleted rows disappear at once and newly created files show first (`CreatedItemCards` gained `asRows`). `getItemsByType` and the other list queries now also return `fileName`, `fileSize` and `fileFormat` (optional fields on `DashboardItem`). No migration. Unit tested for the icon mapping (597 tests in total). Open follow-ups: not looked at in a browser or at phone width, the loading skeleton is still the card grid for every type, and the list query and `FileRow` have no unit tests.
 
 - **Per-user lists, file previews and card actions (branch `feature/image-gallery-view`):** The image gallery spec (`context/features/image-display-spec.md`) was built and then dropped at the user's request; `/items/images` keeps the regular `ItemCard` grid. What shipped instead: **Per-user data:** the dashboard, `/items/[type]`, the sidebar counts and `GET /api/items/[id]` no longer read the seeded demo user; every list query in `src/lib/db/items.ts` and `src/lib/db/collections.ts` now takes the signed-in user's id (`requireUserId` in `src/lib/session-user.ts`), so items a user creates (including uploads) show after a refresh and another user's item answers 404. **Cards:** file and image cards show a small square (`FilePreviewSquare.tsx`: an image thumbnail through the download proxy, or an icon by extension via `FileTypeIcon.tsx`, also used by `FileRow`), a `name · FORMAT · size` line and a minimum height (`min-h-36`); every card with text or a URL has a copy button at the bottom right (copies the content or URL), and file and image cards have a download icon in the same place (`downloadItemFile`, toast when the file is missing); both stop propagation so the drawer does not open. **Drawer:** PDFs show in an embedded viewer (`?inline=1`, served with `frame-ancestors 'self'` and no sandbox) and text files show their first 20 KB as plain text (`?text=1`, sandboxed), both through the download route; other files stay download-only. No migration. Unit tested (600 tests in total). Open follow-ups: none of it was tried in a browser, PDF cards show only an icon (a real first-page thumbnail needs `pdf.js` or storing PDFs as Cloudinary images), the dashboard welcome heading still uses the mock user's name, the image thumbnails load one request per card with no caching (`Cache-Control: private, no-store`), and the new card buttons and `FileAttachment` previews have no unit tests (components are not tested in this project).
+
+- **Collection create:** A "New collection" button in the top bar (desktop and mobile) opens a modal (`NewCollectionDialog.tsx`) with a required name and an optional description. It posts to `POST /api/collections` (`src/app/api/collections/route.ts`), which reads the owner from the session, validates with Zod (`src/lib/collection-schemas.ts`), is rate limited (`createCollection`, 20 per 10 minutes) and calls `createCollection` in `src/lib/db/collections.ts`. Success and failure show a toast, and `router.refresh()` brings the sidebar, dashboard cards and stats up to date. No migration (`Collection.description` already existed). **Auth fixes found while testing in the browser:** changing the password sent the user to sign-in, because the server action's re-sign-in could not work (the page it re-rendered still read the old cookie); the browser now signs in again with `next-auth/react` after the action (`ChangePasswordForm` takes the email as a prop). The session-version check now asks the database before ending a session newer than its 10 second cache, and the dashboard reads the session inside Suspense (neutral heading placeholder) so its dev console error is gone. Unit tested (650 tests in total). Open follow-ups: the New collection dialog was not tried in a browser, the password change was not checked for signing out other devices, and the other `/profile` navigation warning from Next's dev check did not reproduce on a direct load.
