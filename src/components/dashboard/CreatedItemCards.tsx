@@ -9,9 +9,17 @@ import ItemCard from "@/components/dashboard/ItemCard";
 /**
  * Cards for the items just created, placed first in a grid. `existingIds` are the ids the server
  * already rendered (skipped, so nothing shows twice); `typeName` limits them to one item type;
- * `asRows` renders list rows (the Files list) instead of cards.
+ * `variant` picks cards (default), list rows (the Files list).
  */
-export function CreatedItemCards({ existingIds, typeName, asRows = false }: { existingIds: string[]; typeName?: string; asRows?: boolean }) {
+export function CreatedItemCards({
+  existingIds,
+  typeName,
+  variant = "card",
+}: {
+  existingIds: string[];
+  typeName?: string;
+  variant?: "card" | "row";
+}) {
   const context = useContext(CreatedItemsContext);
   const known = new Set(existingIds);
 
@@ -20,7 +28,11 @@ export function CreatedItemCards({ existingIds, typeName, asRows = false }: { ex
       {context?.items
         .filter((item) => !known.has(item.id) && (!typeName || item.type.name === typeName))
         .map((item) => (
-          asRows ? <FileRow key={item.id} item={item} /> : <ItemCard key={item.id} item={item} animate />
+          variant === "row" ? (
+            <FileRow key={item.id} item={item} />
+          ) : (
+            <ItemCard key={item.id} item={item} animate />
+          )
         ))}
     </>
   );

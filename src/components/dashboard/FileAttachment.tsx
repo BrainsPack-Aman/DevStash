@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Download, FileText, ImageOff } from "lucide-react";
 import { toast } from "sonner";
 
@@ -16,6 +16,22 @@ export default function FileAttachment({ item }: { item: ItemDetail }) {
   const [downloading, setDownloading] = useState(false);
   const url = `/api/items/${encodeURIComponent(item.id)}/download`;
   const name = item.fileName ?? "file";
+  const isPdf = item.fileKind === "file" && item.fileFormat === "pdf";
+  const isText = item.fileKind === "file" && !isPdf;
+  const [excerpt, setExcerpt] = useState<string | null>(null);
+
+  // A short excerpt of a text file, read through the proxy as plain text.
+  useEffect(() => {
+    if (!isText) return;
+    const abort = new AbortController();
+    fetch(`${url}?text=1`, { signal: abort.signal })
+      .then(async (response) => {
+        if (response.status === 404) setUnavailable(true);
+        else if (response.ok) setExcerpt(await response.text());
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [isText, url]);
 
   async function download() {
     setDownloading(true);
@@ -49,6 +65,18 @@ export default function FileAttachment({ item }: { item: ItemDetail }) {
           className="max-h-80 w-full rounded-md border bg-muted/30 object-contain"
           onError={() => setUnavailable(true)}
         />
+      )}
+      {isPdf && (
+        <iframe
+          src={`${url}?inline=1#toolbar=0&navpanes=0`}
+          title={`Preview of ${name}`}
+          className="h-96 w-full rounded-md border bg-muted/30"
+        />
+      )}
+      {isText && excerpt !== null && (
+        <pre className="max-h-72 overflow-auto rounded-md border bg-background p-3 font-mono text-xs whitespace-pre-wrap break-words">
+          {excerpt || "This file is empty."}
+        </pre>
       )}
       <div className="flex items-center gap-3 rounded-md border p-3">
         <FileText className="size-6 shrink-0 text-muted-foreground" aria-hidden />

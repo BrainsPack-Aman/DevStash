@@ -4,10 +4,6 @@ import type { DashboardItem, ItemDetail, ItemType } from "@/types/dashboard";
 
 export const RECENT_ITEMS_LIMIT = 10;
 
-// No auth yet: the dashboard shows the seeded demo user's data.
-const DEMO_USER_EMAIL = "demo@devstash.io";
-const userWhere = { user: { email: DEMO_USER_EMAIL } };
-
 const itemSelect = {
   id: true,
   title: true,
@@ -28,9 +24,9 @@ const itemSelect = {
 
 type ItemRow = Awaited<ReturnType<typeof findItems>>[number];
 
-function findItems(where: object, take?: number) {
+function findItems(userId: string, where: object, take?: number) {
   return prisma.item.findMany({
-    where: { ...userWhere, ...where },
+    where: { userId, ...where },
     orderBy: { createdAt: "desc" },
     take,
     select: itemSelect,
@@ -57,12 +53,12 @@ function toDashboardItem(row: ItemRow): DashboardItem {
   };
 }
 
-export async function getPinnedItems(): Promise<DashboardItem[]> {
-  return (await findItems({ isPinned: true })).map(toDashboardItem);
+export async function getPinnedItems(userId: string): Promise<DashboardItem[]> {
+  return (await findItems(userId, { isPinned: true })).map(toDashboardItem);
 }
 
-export async function getRecentItems(limit = RECENT_ITEMS_LIMIT): Promise<DashboardItem[]> {
-  return (await findItems({}, limit)).map(toDashboardItem);
+export async function getRecentItems(userId: string, limit = RECENT_ITEMS_LIMIT): Promise<DashboardItem[]> {
+  return (await findItems(userId, {}, limit)).map(toDashboardItem);
 }
 
 const itemDetailSelect = {
@@ -91,9 +87,9 @@ function toItemDetail(row: ItemDetailRow): ItemDetail {
   };
 }
 
-/** One item with its collections, or null when it does not exist. */
-export async function getItemById(id: string): Promise<ItemDetail | null> {
-  const row = await prisma.item.findFirst({ where: { ...userWhere, id }, select: itemDetailSelect });
+/** One item of `userId` with its collections, or null when it does not exist or is not theirs. */
+export async function getItemById(userId: string, id: string): Promise<ItemDetail | null> {
+  const row = await prisma.item.findFirst({ where: { userId, id }, select: itemDetailSelect });
   return row ? toItemDetail(row) : null;
 }
 
@@ -277,9 +273,9 @@ export async function isFilePublicIdUsed(publicId: string): Promise<boolean> {
   return (await prisma.item.count({ where: { filePublicId: publicId } })) > 0;
 }
 
-/** Items of one system type, newest first. */
-export async function getItemsByType(slug: string): Promise<DashboardItem[]> {
-  return (await findItems({ itemType: { slug, isSystem: true } })).map(toDashboardItem);
+/** The user's items of one system type, newest first. */
+export async function getItemsByType(userId: string, slug: string): Promise<DashboardItem[]> {
+  return (await findItems(userId, { itemType: { slug, isSystem: true } })).map(toDashboardItem);
 }
 
 /** A system item type by its URL slug (e.g. "snippets"), or null if there is none. */
@@ -292,10 +288,10 @@ export async function getSystemItemTypeBySlug(
   });
 }
 
-export async function getItemStats(): Promise<{ totalItems: number; favoriteItems: number }> {
+export async function getItemStats(userId: string): Promise<{ totalItems: number; favoriteItems: number }> {
   const [totalItems, favoriteItems] = await Promise.all([
-    prisma.item.count({ where: userWhere }),
-    prisma.item.count({ where: { ...userWhere, isFavorite: true } }),
+    prisma.item.count({ where: { userId } }),
+    prisma.item.count({ where: { userId, isFavorite: true } }),
   ]);
   return { totalItems, favoriteItems };
 }
@@ -303,10 +299,10 @@ export async function getItemStats(): Promise<{ totalItems: number; favoriteItem
 // Sidebar order; any other system type is listed after these.
 const SYSTEM_TYPE_ORDER = ["snippets", "prompts", "commands", "notes", "files", "images", "links"];
 
-export async function getSystemItemTypes(): Promise<ItemType[]> {
+export async function getSystemItemTypes(userId: string): Promise<ItemType[]> {
   const types = await prisma.itemType.findMany({
     where: { isSystem: true },
-    include: { _count: { select: { items: { where: userWhere } } } },
+    include: { _count: { select: { items: { where: { userId } } } } },
   });
 
   const rank = (slug: string) => {

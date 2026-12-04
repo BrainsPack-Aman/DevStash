@@ -7,15 +7,15 @@ export async function GET(
   _request: Request,
 { params }: { params: Promise<{ id: string }> },
 ) {
-  const session = await auth();
-  if (!session?.user?.id) {
+  const userId = (await auth())?.user?.id;
+  if (!userId) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
 
   const { id } = await params;
 
   try {
-    const item = await getItemById(id);
+    const item = await getItemById(userId, id);
     if (!item) {
       return NextResponse.json({ success: false, error: "Item not found" }, { status: 404 });
     }

@@ -21,6 +21,7 @@ const call = (query = "") =>
   GET(new Request(`http://localhost/api/items/i1/download${query}`), { params: Promise.resolve({ id: "i1" }) });
 
 const pdfRef = { publicId: "devstash/files/u1/a.pdf", resourceType: "raw" as const, format: "pdf", mimeType: "application/pdf", fileName: "Spec ü.pdf" };
+const txtRef = { publicId: "devstash/files/u1/a.json", resourceType: "raw" as const, format: "json", mimeType: "application/json", fileName: "a.json" };
 const svgRef = { publicId: "devstash/images/u1/a", resourceType: "image" as const, format: "svg", mimeType: "image/svg+xml", fileName: "logo.svg" };
 
 beforeEach(() => {
@@ -64,9 +65,34 @@ describe("GET /api/items/[id]/download", () => {
     expect((await call()).headers.get("Content-Disposition")).toContain("attachment");
   });
 
-  it("never shows a non-image inline", async () => {
+  it("shows a PDF inline, framed by this site only, never sandboxed", async () => {
     vi.mocked(getItemFile).mockResolvedValue(pdfRef);
+    const response = await call("?inline=1");
+    expect(response.headers.get("Content-Disposition")).toContain("inline");
+    expect(response.headers.get("Content-Type")).toBe("application/pdf");
+    expect(response.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'self'");
+    expect(response.headers.get("Content-Security-Policy")).not.toContain("sandbox");
+  });
+
+  it("never shows any other file inline", async () => {
+    vi.mocked(getItemFile).mockResolvedValue(txtRef);
     expect((await call("?inline=1")).headers.get("Content-Disposition")).toContain("attachment");
+  });
+
+  it("returns only the start of a text file, as plain text", async () => {
+    vi.mocked(getItemFile).mockResolvedValue(txtRef);
+    vi.mocked(fetch).mockResolvedValue(new Response("a".repeat(30_000)));
+    const response = await call("?text=1");
+    expect(response.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
+    expect(response.headers.get("Content-Security-Policy")).toContain("sandbox");
+    expect((await response.text()).length).toBe(20_000);
+  });
+
+  it("does not give a text excerpt of a PDF or an image", async () => {
+    vi.mocked(getItemFile).mockResolvedValue(pdfRef);
+    expect((await call("?text=1")).headers.get("Content-Disposition")).toContain("attachment");
+    vi.mocked(getItemFile).mockResolvedValue(svgRef);
+    expect((await call("?text=1")).headers.get("Content-Disposition")).toContain("attachment");
   });
 
   it("reports a file missing from Cloudinary as 404", async () => {
