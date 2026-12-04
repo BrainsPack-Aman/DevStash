@@ -1,6 +1,10 @@
 // The landing page, open to everyone.
 export const HOME_PATH = "/";
 export const SIGN_IN_PATH = "/sign-in";
+// Where a page sends a visitor whose session was ended (password changed or reset, account
+// deleted): it expires the stale cookie, then goes to sign-in. Without that, the proxy, which only
+// reads the cookie, would still see them as signed in and keep them away from the sign-in page.
+export const SESSION_ENDED_PATH = "/api/auth/session-ended";
 export const REGISTER_PATH = "/register";
 export const PROFILE_PATH = "/profile";
 export const DASHBOARD_PATH = "/dashboard";

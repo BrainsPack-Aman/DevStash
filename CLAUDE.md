@@ -102,7 +102,6 @@ Production is branch `br-snowy-cake-bd8bl3y3` (endpoint `ep-cool-frost-bdexwjn0`
   - `theme.ts`: the theme list, and how the choice is saved and applied (light or dark follows the device until the user picks).
   - `item-type-icons.ts`, `item-type-colors.ts`, `sidebar-cookie.ts`, `format.ts`, `welcome-messages.ts`, `typewriter.ts`, `eye-tracking.ts`, `card-motion.ts`, `parallax.ts`, `reduced-motion.ts` and `logo-mark.ts`: small helpers.
   - `home-content.ts` and `home-images.ts`: the home page's text and picture slots.
-  - `mock-data.ts`: the placeholder user whose name the dashboard welcome heading still uses.
 - `src/types/` holds shared TypeScript types.
 - `prisma/` holds the schema, migrations and seed script; `scripts/` holds the database helper scripts.
 - `context/` holds the project docs and feature specs.

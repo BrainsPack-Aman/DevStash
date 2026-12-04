@@ -31,6 +31,15 @@ export function useIsItemDeleted(id: string): boolean {
   return useContext(DeletedItemsContext).has(id);
 }
 
+function isWebUrl(value: string): boolean {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 /** Opens the item drawer for the given item id. Must be used inside `ItemDrawerProvider`. */
 export function useOpenItem(): (id: string) => void {
   const open = useContext(OpenItemContext);
@@ -223,14 +232,19 @@ function ItemDetails({
 
         {item.contentType === "URL" && item.url && (
           <Section title="URL">
-            <a
-              href={item.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="break-all text-primary underline-offset-2 hover:underline"
-            >
-              {item.url}
-            </a>
+            {isWebUrl(item.url) ? (
+              <a
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="break-all text-primary underline-offset-2 hover:underline"
+              >
+                {item.url}
+              </a>
+            ) : (
+              // Not a web address (stored before only http and https were accepted): shown, never linked.
+              <span className="break-all">{item.url}</span>
+            )}
           </Section>
         )}
 

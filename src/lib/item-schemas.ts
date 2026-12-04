@@ -37,7 +37,11 @@ const urlField = z
   .max(ITEM_LIMITS.url, limitMessage("URL", ITEM_LIMITS.url))
   .nullish()
   .transform((value) => value?.trim() || null)
-  .refine((value) => value === null || z.url().safeParse(value).success, "Enter a valid URL.");
+  // Only web addresses: a javascript: or data: URL would run or render as a link in the drawer.
+  .refine(
+    (value) => value === null || z.url({ protocol: /^https?$/ }).safeParse(value).success,
+    "Enter a valid web address starting with http:// or https://.",
+  );
 
 const tagsField = z
   .array(z.string().trim().min(1).max(ITEM_LIMITS.tag, `Each tag can be at most ${ITEM_LIMITS.tag} characters.`))

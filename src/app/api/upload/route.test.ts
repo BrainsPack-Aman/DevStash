@@ -18,11 +18,16 @@ vi.mock("@/lib/cloudinary", async () => {
   return { ...actual, uploadAsset: vi.fn(), deleteAsset: vi.fn(), isCloudinaryConfigured: vi.fn(() => true) };
 });
 
-function uploadRequest(kind: string, file: File | null) {
+/** A browser upload: the multipart body with its content type and declared length. */
+async function uploadRequest(kind: string, file: File | null, declareLength = true) {
   const form = new FormData();
   form.set("kind", kind);
   if (file) form.set("file", file);
-  return new Request("http://localhost/api/upload", { method: "POST", body: form });
+  const encoded = new Response(form);
+  const body = await encoded.arrayBuffer();
+  const headers: Record<string, string> = { "content-type": encoded.headers.get("content-type")! };
+  if (declareLength) headers["content-length"] = String(body.byteLength);
+  return new Request("http://localhost/api/upload", { method: "POST", body, headers });
 }
 
 const pdf = () => new File(["%PDF-1.7 hello"], "Spec.pdf", { type: "application/pdf" });
@@ -45,19 +50,34 @@ beforeEach(() => {
 describe("POST /api/upload", () => {
   it("requires a session", async () => {
     vi.mocked(auth).mockResolvedValue(null as never);
-    expect((await POST(uploadRequest("file", pdf()))).status).toBe(401);
+    expect((await POST(await uploadRequest("file", pdf()))).status).toBe(401);
     expect(uploadAsset).not.toHaveBeenCalled();
   });
 
   it("answers 429 when rate limited", async () => {
     vi.mocked(checkRateLimit).mockResolvedValue({ success: false, remaining: 0, reset: Date.now() + 60_000 });
-    const response = await POST(uploadRequest("file", pdf()));
+    const response = await POST(await uploadRequest("file", pdf()));
     expect(response.status).toBe(429);
     expect(response.headers.get("Retry-After")).toBeTruthy();
   });
 
+  it("refuses a body that does not declare its size, so it is never buffered", async () => {
+    const response = await POST(await uploadRequest("file", pdf(), false));
+
+    expect(response.status).toBe(411);
+    expect(uploadAsset).not.toHaveBeenCalled();
+  });
+
+  it("refuses a declared size above the largest allowed file", async () => {
+    const request = await uploadRequest("file", pdf());
+    request.headers.set("content-length", String(50 * 1024 * 1024));
+
+    expect((await POST(request)).status).toBe(413);
+    expect(uploadAsset).not.toHaveBeenCalled();
+  });
+
   it("uploads a valid file as the session user and returns no URL", async () => {
-    const response = await POST(uploadRequest("file", pdf()));
+    const response = await POST(await uploadRequest("file", pdf()));
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -74,25 +94,25 @@ describe("POST /api/upload", () => {
   });
 
   it("rejects a disallowed extension", async () => {
-    const response = await POST(uploadRequest("file", new File(["x"], "run.exe", { type: "" })));
+    const response = await POST(await uploadRequest("file", new File(["x"], "run.exe", { type: "" })));
     expect(response.status).toBe(400);
     expect(uploadAsset).not.toHaveBeenCalled();
   });
 
   it("rejects content that does not match the extension", async () => {
     const fake = new File(["<html>not a png</html>"], "pic.png", { type: "image/png" });
-    expect((await POST(uploadRequest("image", fake))).status).toBe(400);
+    expect((await POST(await uploadRequest("image", fake))).status).toBe(400);
     expect(uploadAsset).not.toHaveBeenCalled();
   });
 
   it("rejects an unknown kind and a missing file", async () => {
-    expect((await POST(uploadRequest("video", pdf()))).status).toBe(400);
-    expect((await POST(uploadRequest("file", null))).status).toBe(400);
+    expect((await POST(await uploadRequest("video", pdf()))).status).toBe(400);
+    expect((await POST(await uploadRequest("file", null))).status).toBe(400);
   });
 
   it("reports a Cloudinary failure without details", async () => {
     vi.mocked(uploadAsset).mockRejectedValue(new Error("secret detail"));
-    const response = await POST(uploadRequest("file", pdf()));
+    const response = await POST(await uploadRequest("file", pdf()));
     expect(response.status).toBe(502);
     expect(JSON.stringify(await response.json())).not.toContain("secret detail");
   });

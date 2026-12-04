@@ -48,6 +48,7 @@ export default function ItemCard({ item, index = 0, animate = false }: ItemCardP
   const preview = getPreview(item);
   const fileLine = getFileLine(item);
   const copyValue = getCopyValue(item);
+  const [copying, setCopying] = useState(false);
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const isFile = item.contentType === "FILE";
@@ -59,9 +60,22 @@ export default function ItemCard({ item, index = 0, animate = false }: ItemCardP
   async function copy(event: React.MouseEvent) {
     // The card opens the drawer; the button only copies.
     event.stopPropagation();
-    if (!copyValue) return;
+    if (!copyValue || copying) return;
     try {
-      await navigator.clipboard.writeText(copyValue);
+      let text = copyValue;
+      // A list card carries only the start of a long text: get the whole of it first.
+      if (item.contentTruncated) {
+        setCopying(true);
+        try {
+          const response = await fetch(`/api/items/${encodeURIComponent(item.id)}`);
+          const body = (await response.json()) as { success: boolean; data?: { content: string | null } };
+          if (!response.ok || !body.success || !body.data?.content) throw new Error("No content");
+          text = body.data.content;
+        } finally {
+          setCopying(false);
+        }
+      }
+      await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {

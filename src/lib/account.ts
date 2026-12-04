@@ -1,7 +1,9 @@
 import { compare, hash } from "bcryptjs";
 
+import { deleteUserAssets, isCloudinaryConfigured } from "@/lib/cloudinary";
 import { findUserPasswordHash, deleteUserById, setUserPassword, setUserPasswordIfNone } from "@/lib/db/users";
 import { BCRYPT_ROUNDS } from "@/lib/password";
+import { forgetSessionVersion } from "@/lib/session-version";
 
 export type ChangePasswordResult = "success" | "no-password" | "wrong-password" | "same-password";
 
@@ -26,6 +28,7 @@ export async function changePassword(
   }
 
   await setUserPassword(userId, await hash(newPassword, BCRYPT_ROUNDS));
+  forgetSessionVersion(userId);
   return "success";
 }
 
@@ -41,7 +44,15 @@ export async function setPassword(userId: string, newPassword: string): Promise<
   return saved ? "success" : "has-password";
 }
 
-/** Deletes the user; their items, collections, tags and sessions go with them. */
+/**
+ * Deletes the user; their items, collections, tags and sessions go with them. Their uploaded
+ * files are removed from Cloudinary first, and the account stays if that fails, because the
+ * references to the files are lost with the item rows.
+ */
 export async function deleteAccount(userId: string): Promise<void> {
+  if (isCloudinaryConfigured()) {
+    await deleteUserAssets(userId);
+  }
   await deleteUserById(userId);
+  forgetSessionVersion(userId);
 }

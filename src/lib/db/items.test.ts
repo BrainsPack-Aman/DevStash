@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createItem, getItemFile } from "@/lib/db/items";
+import {
+  CONTENT_PREVIEW_CHARS,
+  createItem,
+  getItemById,
+  getItemFile,
+  getItemsByType,
+  getPinnedItems,
+  ITEM_LIST_LIMIT,
+} from "@/lib/db/items";
 
 // A stand-in for the database: `$transaction` runs its callback against `tx`. Built with
 // `vi.hoisted` because `vi.mock` runs before the rest of the file.
@@ -12,7 +20,7 @@ const { tx, prisma } = vi.hoisted(() => {
   };
   const prisma = {
     itemType: { findFirst: vi.fn() },
-    item: { findFirst: vi.fn() },
+    item: { findFirst: vi.fn(), findMany: vi.fn(), count: vi.fn() },
     user: { findUnique: vi.fn() },
     // The second argument (the timeouts) is only inspected by a test, so it is not named here.
     $transaction: vi.fn((...args: [run: (client: typeof tx) => unknown, options?: unknown]) => args[0](tx)),
@@ -152,5 +160,51 @@ describe("getItemFile", () => {
   it("is null when the item has no file", async () => {
     prisma.item.findFirst.mockResolvedValue(null);
     expect(await getItemFile("u1", "i1")).toBeNull();
+  });
+});
+
+describe("item lists", () => {
+  const long = { ...row, content: "first line" + String.fromCharCode(10) + "x".repeat(CONTENT_PREVIEW_CHARS * 4) };
+
+  it("cuts a long content to its start in a list and says so", async () => {
+    prisma.item.findMany.mockResolvedValue([long, row]);
+    prisma.item.count.mockResolvedValue(2);
+
+    const { items } = await getItemsByType("u1", "snippets");
+
+    expect(items[0].content).toHaveLength(CONTENT_PREVIEW_CHARS);
+    expect(items[0].content?.startsWith("first line" + String.fromCharCode(10))).toBe(true);
+    expect(items[0].contentTruncated).toBe(true);
+    expect(items[1].content).toBe("x");
+    expect(items[1]).not.toHaveProperty("contentTruncated");
+  });
+
+  it("caps a type's list, keeps the user filter last, and reports the full count", async () => {
+    prisma.item.findMany.mockResolvedValue([row]);
+    prisma.item.count.mockResolvedValue(512);
+
+    const result = await getItemsByType("u1", "snippets");
+
+    expect(result.total).toBe(512);
+    expect(prisma.item.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: ITEM_LIST_LIMIT, where: { itemType: { slug: "snippets", isSystem: true }, userId: "u1" } }),
+    );
+  });
+
+  it("caps the pinned items", async () => {
+    prisma.item.findMany.mockResolvedValue([]);
+
+    await getPinnedItems("u1");
+
+    expect(prisma.item.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: ITEM_LIST_LIMIT }));
+  });
+
+  it("sends the whole content for one item", async () => {
+    prisma.item.findFirst.mockResolvedValue(long);
+
+    const item = await getItemById("u1", "item-1");
+
+    expect(item?.content).toBe(long.content);
+    expect(item).not.toHaveProperty("contentTruncated");
   });
 });

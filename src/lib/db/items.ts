@@ -3,6 +3,13 @@ import { prisma } from "@/lib/prisma";
 import type { DashboardItem, ItemDetail, ItemType } from "@/types/dashboard";
 
 export const RECENT_ITEMS_LIMIT = 10;
+/** The most items one list (a type's page, the pinned items) loads; the newest come first. */
+export const ITEM_LIST_LIMIT = 200;
+/**
+ * How much of an item's content a list card carries. A card shows only the first line, so the
+ * rest is left out of the page sent to the browser; the card's copy button fetches the full text.
+ */
+export const CONTENT_PREVIEW_CHARS = 500;
 
 const itemSelect = {
   id: true,
@@ -24,22 +31,26 @@ const itemSelect = {
 
 type ItemRow = Awaited<ReturnType<typeof findItems>>[number];
 
-function findItems(userId: string, where: object, take?: number) {
+function findItems(userId: string, where: Prisma.ItemWhereInput, take?: number) {
   return prisma.item.findMany({
-    where: { userId, ...where },
+    // userId last, so a filter can never widen the query to another user.
+    where: { ...where, userId },
     orderBy: { createdAt: "desc" },
     take,
     select: itemSelect,
   });
 }
 
-function toDashboardItem(row: ItemRow): DashboardItem {
+/** `preview` cuts the content to its first characters, for cards in a list. */
+function toDashboardItem(row: ItemRow, preview = false): DashboardItem {
+  const truncated = preview && row.content !== null && row.content.length > CONTENT_PREVIEW_CHARS;
   return {
     id: row.id,
     title: row.title,
     description: row.description ?? "",
     contentType: row.contentType,
-    content: row.content,
+    content: truncated ? row.content!.slice(0, CONTENT_PREVIEW_CHARS) : row.content,
+    ...(truncated && { contentTruncated: true }),
     language: row.language,
     url: row.url,
     isFavorite: row.isFavorite,
@@ -54,11 +65,11 @@ function toDashboardItem(row: ItemRow): DashboardItem {
 }
 
 export async function getPinnedItems(userId: string): Promise<DashboardItem[]> {
-  return (await findItems(userId, { isPinned: true })).map(toDashboardItem);
+  return (await findItems(userId, { isPinned: true }, ITEM_LIST_LIMIT)).map((row) => toDashboardItem(row, true));
 }
 
 export async function getRecentItems(userId: string, limit = RECENT_ITEMS_LIMIT): Promise<DashboardItem[]> {
-  return (await findItems(userId, {}, limit)).map(toDashboardItem);
+  return (await findItems(userId, {}, limit)).map((row) => toDashboardItem(row, true));
 }
 
 const itemDetailSelect = {
@@ -273,9 +284,17 @@ export async function isFilePublicIdUsed(publicId: string): Promise<boolean> {
   return (await prisma.item.count({ where: { filePublicId: publicId } })) > 0;
 }
 
-/** The user's items of one system type, newest first. */
-export async function getItemsByType(userId: string, slug: string): Promise<DashboardItem[]> {
-  return (await findItems(userId, { itemType: { slug, isSystem: true } })).map(toDashboardItem);
+/** The user's newest items of one system type (at most ITEM_LIST_LIMIT), and how many they have in all. */
+export async function getItemsByType(
+  userId: string,
+  slug: string,
+): Promise<{ items: DashboardItem[]; total: number }> {
+  const where = { itemType: { slug, isSystem: true } };
+  const [rows, total] = await Promise.all([
+    findItems(userId, where, ITEM_LIST_LIMIT),
+    prisma.item.count({ where: { ...where, userId } }),
+  ]);
+  return { items: rows.map((row) => toDashboardItem(row, true)), total };
 }
 
 /** A system item type by its URL slug (e.g. "snippets"), or null if there is none. */

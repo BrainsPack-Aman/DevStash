@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { revalidatePath } from "next/cache";
 
 import { changePassword, deleteAccount, sendDeleteAccountCode, setPassword } from "@/actions/profile";
-import { auth } from "@/auth";
+import { auth, signIn } from "@/auth";
 import {
   changePassword as changeUserPassword,
   deleteAccount as deleteUserAccount,
@@ -12,7 +12,7 @@ import {
 import { requestDeletionCode, verifyDeletionCode } from "@/lib/account-deletion";
 import { signOutAndClearCookies } from "@/lib/sign-out";
 
-vi.mock("@/auth", () => ({ auth: vi.fn() }));
+vi.mock("@/auth", () => ({ auth: vi.fn(), signIn: vi.fn() }));
 vi.mock("@/lib/sign-out", () => ({ signOutAndClearCookies: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/account", () => ({ changePassword: vi.fn(), deleteAccount: vi.fn(), setPassword: vi.fn() }));
@@ -62,6 +62,27 @@ describe("changePassword", () => {
 
     expect(await changePassword(null, form(fields))).toEqual({ success: true });
     expect(changeUserPassword).toHaveBeenCalledWith("u1", "old-password", "new-password");
+  });
+
+  it("signs this device in again, because the change ended every session", async () => {
+    signedIn();
+    vi.mocked(changeUserPassword).mockResolvedValue("success");
+
+    await changePassword(null, form(fields));
+
+    expect(signIn).toHaveBeenCalledWith("credentials", {
+      email: "a@example.com",
+      password: "new-password",
+      redirect: false,
+    });
+  });
+
+  it("still reports success when signing in again fails", async () => {
+    signedIn();
+    vi.mocked(changeUserPassword).mockResolvedValue("success");
+    vi.mocked(signIn).mockRejectedValue(new Error("down"));
+
+    expect(await changePassword(null, form(fields))).toEqual({ success: true });
   });
 
   it("reports a wrong current password under its field", async () => {

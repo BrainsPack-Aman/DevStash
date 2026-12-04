@@ -42,7 +42,8 @@ export async function markEmailVerified(email: string): Promise<void> {
  */
 export async function setUserPassword(userId: string, hashedPassword: string): Promise<void> {
   await prisma.$transaction([
-    prisma.user.update({ where: { id: userId }, data: { hashedPassword } }),
+    // The new session version signs out every session issued before the change.
+    prisma.user.update({ where: { id: userId }, data: { hashedPassword, sessionVersion: { increment: 1 } } }),
     prisma.user.updateMany({
       where: { id: userId, emailVerified: null },
       data: { emailVerified: new Date() },
@@ -78,6 +79,12 @@ export async function findUserPasswordHash(userId: string): Promise<string | nul
     select: { hashedPassword: true },
   });
   return user?.hashedPassword ?? null;
+}
+
+/** The user's session version, or null when the user no longer exists. */
+export async function findSessionVersion(userId: string): Promise<number | null> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { sessionVersion: true } });
+  return user?.sessionVersion ?? null;
 }
 
 /** Deletes the user. Related rows are removed by the schema's cascade rules. */

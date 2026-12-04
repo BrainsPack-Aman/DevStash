@@ -30,9 +30,13 @@ export async function POST(request: Request) {
   if (!isCloudinaryConfigured()) return fail("File uploads are not available right now.", 503);
 
   // Refuse an oversized body before reading it (the form adds a little overhead to the file).
-  const declared = Number(request.headers.get("content-length"));
+  // The length must be declared: without it (a chunked body) formData() would buffer
+  // whatever arrives, however large. The server enforces that the body matches the header.
+  const header = request.headers.get("content-length");
+  const declared = header === null || header.trim() === "" ? Number.NaN : Number(header);
+  if (!Number.isInteger(declared) || declared < 0) return fail("The upload must declare its size.", 411);
   const largest = Math.max(...Object.values(UPLOAD_KINDS).map((config) => config.maxBytes));
-  if (Number.isFinite(declared) && declared > largest + 64 * 1024) return fail("This file is too large.", 413);
+  if (declared > largest + 64 * 1024) return fail("This file is too large.", 413);
 
   let form: FormData;
   try {

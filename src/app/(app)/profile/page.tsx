@@ -8,7 +8,7 @@ import DeleteAccountDialog from "@/components/profile/DeleteAccountDialog";
 import ProfileInfo from "@/components/profile/ProfileInfo";
 import ProfileStats from "@/components/profile/ProfileStats";
 import SetPasswordForm from "@/components/profile/SetPasswordForm";
-import { SIGN_IN_PATH } from "@/lib/auth-routes";
+import { SESSION_ENDED_PATH } from "@/lib/auth-routes";
 import { getProfile } from "@/lib/db/profile";
 
 export const metadata = { title: "Profile · DevStash" };
@@ -18,12 +18,12 @@ export default async function ProfilePage() {
   // The proxy already turns signed-out visitors away; this also gives the user id.
   const userId = (await auth())?.user?.id;
   if (!userId) {
-    redirect(SIGN_IN_PATH);
+    redirect(SESSION_ENDED_PATH);
   }
   // The account may have been deleted while the session cookie lives on.
   const profile = await getProfile(userId);
   if (!profile) {
-    redirect(SIGN_IN_PATH);
+    redirect(SESSION_ENDED_PATH);
   }
 
   return (

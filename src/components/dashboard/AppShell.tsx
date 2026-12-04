@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { auth } from "@/auth";
 import { CreatedItemsProvider } from "@/components/dashboard/CreatedItems";
 import DashboardShell from "@/components/dashboard/DashboardShell";
-import { SIGN_IN_PATH } from "@/lib/auth-routes";
+import { SESSION_ENDED_PATH } from "@/lib/auth-routes";
 import { getAllCollections } from "@/lib/db/collections";
 import { getSystemItemTypes } from "@/lib/db/items";
 import {
@@ -29,7 +29,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
   // The proxy already turns signed-out visitors away; this also gives the user.
   const session = await auth();
   if (!session?.user?.email || !session.user.id) {
-    redirect(SIGN_IN_PATH);
+    redirect(SESSION_ENDED_PATH);
   }
   const { name, email, image } = session.user;
   const [itemTypes, collections] = await Promise.all([
