@@ -1,61 +1,24 @@
-# Current Feature: File Upload with Cloudinary
+# Current Feature
+
+<!-- feature name and short description -->
 
 ## Status
 
-In Progress
+<!-- Not started | In Progress | Completed -->
+
+Not Started
 
 ## Goals
 
-- Configure Cloudinary via `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` using the official Node.js SDK; reusable utility in `lib/cloudinary.ts` (server-only, secret never exposed to client)
-- Server-side upload API route: authenticated, rate limited, validates size, extension, MIME type and actual file content; never trusts client filename/MIME/public ID
-- Images (`image` resource type, max 5 MB: png, jpg, jpeg, gif, webp, svg) and files (`raw` resource type, max 10 MB: pdf, txt, md, json, yaml, yml, xml, csv, toml, ini)
-- Uploads organized under `devstash/` folders with unique public IDs
-- Store `public_id`, `secure_url`, `resource_type`, `format`, file size, original filename in PostgreSQL via Prisma (extend schema only if the item model can't hold it); all DB functions in `lib/db/items.ts`
-- Reusable `FileUpload` component: drag-and-drop, file picker, type/size validation, progress indicator, error handling, image preview, name/format/size display, remove before saving
-- Create item modal uses `FileUpload` for file/image types
-- Delete Cloudinary asset (using `public_id` + `resource_type` from DB) when an item is deleted; verify ownership; handle partial failures without inconsistent records; never delete another item's/user's files
-- Download proxy API route for file types: authenticate, verify ownership, resolve asset from DB metadata, support raw resource type, return proper content headers and filename; accepts no arbitrary URLs or public IDs
-- `ItemDrawer`: image previews, file info for general files, download button for file types, graceful handling of missing/unavailable files
-- Users can only access and delete files they own; graceful handling of upload, DB and cleanup failures
-- Existing item CRUD remains unaffected; no unnecessary dependencies
+<!-- Goals and Requirements -->
 
 ## Notes
 
-### File Constraints
-
-| Type | Max Size | Extensions |
-|---|---|---|
-| Images | 5 MB | `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg` |
-| Files | 10 MB | `.pdf`, `.txt`, `.md`, `.json`, `.yaml`, `.yml`, `.xml`, `.csv`, `.toml`, `.ini` |
-
-### MIME Types
-
-- Images: `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `image/svg+xml`
-- Files: `application/pdf`, `text/plain` (also for `.ini`), `text/markdown`, `application/json`, `application/x-yaml`, `text/yaml`, `application/xml`, `text/xml`, `text/csv`, `application/toml`
-
-### Environment
-
-```env
-CLOUDINARY_CLOUD_NAME=
-CLOUDINARY_API_KEY=
-CLOUDINARY_API_SECRET=
-```
-
-### Security
-
-- Authenticate before accepting uploads; apply rate limits
-- Use authenticated/signed delivery for private files where required
-- Do not expose Cloudinary credentials or private asset info to the client
-- SVG uploads need care (script content); validate actual file content where practical
-
-### Implementation Guidelines
-
-- Follow existing project architecture and conventions; reuse existing auth, validation, DB utilities
-- Keep Cloudinary logic separate from UI and DB logic; avoid duplicating upload/deletion logic
-- TypeScript types for upload responses and file metadata
-- Reuse the existing Prisma schema; keep DB operations in `lib/db/items.ts`
+<!-- Any extra notes -->
 
 ## History
+
+<!-- Keep this updated . Earliest to the latest  -->
 
 <!-- Keep this updated . Earliest to the latest  -->
 
@@ -97,3 +60,5 @@ CLOUDINARY_API_SECRET=
 - **Smart fill v2 (rules, Groq AI and 5 free creations):** Pasting a link or snippet into the New item dialog (`NewItemDialog.tsx`, a single "Paste a link or snippet" box with the type buttons as an override) now fills in the type, title, description, language and tags, shown with a sparkle and a "Clear suggestions" link; anything the user types is never overwritten. **Rules (no AI, instant, in the browser):** `src/lib/item-guess.ts` (`guessItem(text, forcedType?)`, `applyGuess`, `applyLinkMetadata`, `mergeSuggestion`, `normalizeUrl`) analyses at most the first 20k characters; commands need a known subcommand, flag, path or pipe (so "git is a version control system", `> quote` and `$ 5 each` are notes), weak prompt verbs need an object (so "list of groceries" and "Review: …" are notes), an instruction followed by code is a prompt, code detection counts HTML tags, Python signals and code-shaped lines, a shebang or a block of more than 6 command lines is a bash snippet, `<url>`, quoted and markdown links are links, and code-only tags (auth, express, api, testing) apply to code only. A table-driven corpus of about 80 inputs plus speed tests (a million characters under 250 ms) guards it. **Link details:** `fetchLinkMetadata` (session, 30 per minute) reads a page's title and description (`src/lib/link-metadata.ts`: public http and https addresses only, redirects re-checked, 3 s timeout, 512 KB, HTML only). **Groq AI:** `src/lib/ai/groq.ts` (plain `fetch` to Groq's OpenAI-compatible endpoint, default model `openai/gpt-oss-20b`, override with `GROQ_MODEL`, strict JSON-schema output, 8 s timeout, never throws: `unavailable`, `rate-limited` or `failed`) and `src/lib/ai/suggest.ts` (system prompt with the confusions found in testing, pasted text sent as data and cut to 6,000 characters, links send only the address and the page title and description, nothing about the user, the answer is validated and cleaned). **Credits:** every user may create 5 items with AI fill (`FREE_AI_CREDITS`, `src/lib/ai-credits.ts`); `User.aiCreditsUsed` and the new `AiDraft` table (migration `ai_credits`, applied to the development branch only) track them; `suggestItemDetails` (session, 10 per minute) starts or reuses a draft (up to 3 calls) only after a successful AI answer, and a failed or unavailable call costs nothing; `createItem(data, draftId?)` claims the draft and adds 1 to `aiCreditsUsed` in one transaction (30 s timeout, `isPro` users are not charged). After the fifth item the dialog shows "You've used your free AI fills. Upgrade to keep AI suggestions. Basic suggestions still work." with a disabled "Upgrade · Coming soon" button and keeps using the rules; the count is never shown. **Hardening:** size limits in `src/lib/item-schemas.ts` (content 150k characters, title 200, description 1000, 20 tags of 40), a `safeAction` wrapper (`src/lib/safe-action.ts`) so a failed or oversized request becomes an error instead of replacing the page, used by the create dialog, the edit form and the delete dialog. **Seed:** a Pro demo user (`demo-pro@devstash.io`, password `12345678`) and `npx tsx prisma/seed.ts --users-only`, which refreshes only the accounts; `db:test` knows both. Unit tested (541 tests in total) and tried in a browser as the demo user (AI fill, the 5-credit count in the database, the upgrade banner on the sixth paste, the oversized paste) and as the Pro user (AI fill with no limit). Two bugs found in testing and fixed: the credit charge ran in a transaction that timed out after 5 s on a slow database, and the pasted-text delimiter escape did nothing. Open follow-ups: the charge happens only when the draft id comes back with Create, so a user calling the action by hand without it gets about 5 AI fills per 24 hours instead of 5 in total (fix: claim the user's newest open draft on the server); lists, the sidebar and the item drawer still read the `demo@devstash.io` user's data for everyone, so the Pro demo user sees the demo user's items and items it creates do not show (switch those queries to the session user); 5 of the 18 sample items were deleted by earlier testing, so `db:test` reports 7 failed checks until `npm run db:seed` runs (it overwrites hand edits to sample items); a bad key and a blocked network were tested only in unit tests, not in a browser; production needs `GROQ_API_KEY` set and `npm run db:deploy` to apply the migration, and Groq's free plan terms and limits (shared by all users of one key) should be checked before launch; the Upstash rate limits do nothing until Upstash is configured.
 - **Code editor:** Added `src/components/dashboard/CodeEditor.tsx`, a Monaco editor (`@monaco-editor/react`, loaded with `dynamic` and `ssr: false`, so it is a client component) with a custom dark theme, macOS window dots, the language label and a copy button in the header, a readonly mode, a height that follows the line count up to 400px and a thin themed scrollbar. The item drawer shows snippet and command content in it (readonly) and `ItemEditForm.tsx` uses it for editing; notes and prompts keep the textarea, and commands default to the `bash` label. No migration. Type check and lint pass. Open follow-ups: not tried in a browser, `@monaco-editor/react` loads Monaco from a CDN by default (so it needs internet; bundle `monaco-editor` locally to avoid that), the New item dialog is unchanged (it has only a paste box), and the editor has no unit tests (components are not tested in this project).
 - **Markdown editor:** Added `src/components/dashboard/MarkdownEditor.tsx`, a client component with Write and Preview tabs (`react-markdown` and `remark-gfm`, both newly installed), the same dark container and header as `CodeEditor`, a copy button and a height that follows the content up to 400px. Editing opens on Write. Viewing (readonly) opens on Preview and also has a switch: the first tab is labelled Markdown and shows the raw text, which can be selected but not edited (this changed the spec's "readonly shows only Preview"). The item drawer uses it for note and prompt content and `ItemEditForm.tsx` uses it for editing. The preview is styled by a `.markdown-preview` class in `globals.css` (h1-h6, code blocks, inline code, lists, blockquotes, blue links, tables) with a thin `dark-scroll` scrollbar. No migration. Type check and lint pass. Open follow-ups: not tried in a browser, the New item dialog is unchanged (it has only a paste box, so Write/Preview there needs a redesign), and the preview colors are fixed dark values, not theme tokens.
+
+- **File upload with Cloudinary:** File and image items are stored as private (`authenticated`) Cloudinary assets under `devstash/images|files/<userId>/<uuid>`. All SDK access is in `src/lib/cloudinary.ts` (upload, metadata lookup, delete, server-signed URLs, public ID helpers); the allowed types, size limits (images 5 MB, files 10 MB) and shared checks are in `src/lib/file-types.ts`, and `src/lib/file-sniff.ts` checks the real bytes (image signatures, PDF header, UTF-8 text, JSON parses, SVGs with scripts or embedded content refused). `POST /api/upload` needs a session, is rate limited (20 per 10 minutes), validates, uploads and returns only the public ID and display metadata; `DELETE /api/upload` removes an unattached upload in the caller's own folder. `createFileItem` (`src/actions/items.ts`) accepts only a public ID in the user's folder, re-reads size, format and original name from Cloudinary, refuses an asset an item already uses and removes the asset if saving fails. `GET /api/items/[id]/download` finds the file from the item's own row for the session user, streams it with our own content type, `nosniff` and a sandboxing CSP (inline only for images), and answers 404 for missing or foreign files. `deleteItem` deletes the Cloudinary asset first (from the database row), then the item, so a Cloudinary failure keeps the item for a retry. UI: `FileUpload.tsx` (drag and drop, picker, validation, progress, preview, remove) in the New item dialog (new File and Image types, unsaved uploads are removed on close) and `FileAttachment.tsx` in the item drawer (image preview, file details, Download, "no longer available" state). Migration `item_file_metadata` adds `filePublicId` (unique), `fileResourceType`, `fileFormat` and `fileMimeType` (applied to the development branch only). Needs `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` (without them uploads answer "not available"). Unit tested (595 tests in total). Open follow-ups: not tried against a real Cloudinary account or in a browser, lists and the drawer still read the demo user's items so a signed-in user's own file items show only for the demo user, an upload abandoned by closing the tab is not swept up, if the asset delete succeeds but the item delete fails the item shows as unavailable until deleted again, and production needs the three variables plus `npm run db:deploy`.
