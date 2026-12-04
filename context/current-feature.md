@@ -1,35 +1,20 @@
-# Current Feature: Favorites Page
+# Current Feature
 
-<!-- A /favorites page listing favorited items and collections in a compact, dev-focused list (spec: context/features/favorites-spec.md) -->
+<!-- feature name and short description -->
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-In Progress
+Not Started
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
-- Add a star icon button to the TopBar that links to `/favorites`
-- Create a protected `/favorites` route (add it to the proxy matcher)
-- Fetch all of the signed-in user's favorited items and collections
-- Show a compact list, VS Code/terminal style, not cards: each row has a type icon, title, type badge and date added
-- Separate sections for items and collections, each with a count
-- Clicking an item opens the ItemDrawer; clicking a collection goes to `/collections/[id]`
-- Show an empty state when there are no favorites
-- Sort by most recently favorited (`updatedAt`)
-
 ## Notes
 
 <!-- Any extra notes -->
-
-- UI style: monospace or semi-monospace font, minimal padding and high density, subtle hover states, no cards or heavy borders, clean lines only
-- `isFavorite` already exists on `Item` and `Collection`, but nothing sets it yet (the Favorite buttons on items and collections are placeholders), so the page will be empty until favoriting is built; seed or edit data to try it
-- Items need the drawer: wrap the page in `ItemDrawerProvider` like the collection page; reuse per-user queries that take the session user id (`requireUserId`)
-- Collections have no "date favorited" field, so "date added" and the sort use `updatedAt`, as the spec says
-- Add `/favorites/:path*` to the proxy matcher and note the page in `CLAUDE.md`
 
 ## History
 
@@ -96,3 +81,5 @@ In Progress
 - **Add and remove items in collections:** An item can now be put in a collection from the collection's side. The New collection dialog (`NewCollectionDialog.tsx`) has an optional, searchable "Items" checklist (`ItemPicker.tsx`, loaded with the `getItemOptions` action when the dialog opens) and sends `itemIds` to `POST /api/collections` (`createCollectionSchema` takes de-duplicated `itemIds`, at most 500; `updateCollectionSchema` stays name and description only). `/collections/[id]` has an "Add items" button (`AddItemsDialog.tsx`, lists only items not in the collection) and each item card has a small remove button (`CollectionItemCard.tsx`, no confirmation, hides the card at once and refreshes). Server actions `addItemsToCollection`, `removeItemFromCollection` and `getItemOptions` (`src/actions/collections.ts`) take the owner from the session; the db helpers in `src/lib/db/collections.ts` (`createCollection` with items, `addItemsToCollection` with `skipDuplicates`, `removeItemFromCollection`, `listItemOptions`) keep only the user's own items, check the collection belongs to the user, touch `updatedAt`, and removing deletes only the `ItemCollection` link, never the item. No migration. Unit tested (703 tests in total). Open follow-ups: not tried in a browser, the picker lists the newest 500 items only (search covers that list), a collection created with items shows the right count but no type icons until the refresh, the dialogs and cards are not unit tested (components are not tested here), and the new actions have no rate limit.
 
 - **Settings page:** Added `/settings` (`src/app/(app)/settings/page.tsx`), protected by the proxy (`/settings/:path*` in the matcher, `SETTINGS_PATH` in `src/lib/auth-routes.ts`) and reached from a new "Settings" item in the sidebar's user menu (`SidebarUser.tsx`, both the expanded and the collapsed sidebar). The Account section moved there from `/profile`: Change password (or Set password for GitHub-only accounts) and Delete account, using the same components (`src/components/profile/`) and server actions. `/profile` now shows only the user info and usage stats. `setPassword` revalidates `/settings` instead of `/profile`. The request's "forgot password" was read as the change/set password actions; the public `/forgot-password` flow is unchanged. `CLAUDE.md` updated. No migration. Unit tested (703 tests in total). Open follow-ups: not tried in a browser, the profile page has no link to settings besides the sidebar menu, and the page components are not unit tested (components are not tested here).
+
+- **Favorites page:** Added `/favorites` (`src/app/(app)/favorites/page.tsx`, spec in `context/features/favorites-spec.md`), protected by the proxy (`/favorites/:path*`, `FAVORITES_PATH` in `src/lib/auth-routes.ts`) and linked from a star button in the top bar (`TopBar.tsx`). It lists the user's favorite items and collections in two sections with counts, as compact monospace rows without cards (`FavoriteRows.tsx`: type icon, title, type name or item count, date); an item row opens the item drawer (the page is wrapped in `ItemDrawerProvider`, and an item deleted from the drawer disappears at once) and a collection row goes to `/collections/[id]`. There is a skeleton and an empty state. `getFavoriteItems` (`src/lib/db/items.ts`, at most `ITEM_LIST_LIMIT`) and `getFavoriteCollections` (`src/lib/db/collections.ts`) are scoped to the user and sorted by `updatedAt`, newest first; the date shown is `updatedAt`, since neither model records when something was favorited. No migration. `CLAUDE.md` updated. Unit tested (706 tests in total). Open follow-ups: not tried in a browser, nothing sets `isFavorite` yet (the Favorite buttons on items and collections are placeholders) so the page stays empty until favoriting is built, and "date added" is really the last update time.
