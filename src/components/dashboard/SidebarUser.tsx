@@ -2,7 +2,7 @@
 
 import { startTransition } from "react";
 import Link from "next/link";
-import { ChevronUp, LogOut, UserRound } from "lucide-react";
+import { ChevronUp, LogOut, Settings, UserRound } from "lucide-react";
 
 import { signOutUser } from "@/actions/auth";
 import {
@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import UserAvatar from "@/components/user/UserAvatar";
-import { PROFILE_PATH } from "@/lib/auth-routes";
+import { PROFILE_PATH, SETTINGS_PATH } from "@/lib/auth-routes";
 import type { SessionUser } from "@/types/auth";
 
 const FOCUS_RING = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -21,6 +21,15 @@ interface SidebarUserProps {
   user: SessionUser;
   collapsed: boolean;
   onNavigate?: () => void;
+}
+
+function SettingsItem({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <DropdownMenuItem render={<Link href={SETTINGS_PATH} onClick={onNavigate} />}>
+      <Settings />
+      Settings
+    </DropdownMenuItem>
+  );
 }
 
 function SignOutItem() {
@@ -48,6 +57,7 @@ function CollapsedUser({ user }: { user: SessionUser }) {
           <UserRound />
           Profile
         </DropdownMenuItem>
+        <SettingsItem />
         <SignOutItem />
       </DropdownMenuContent>
     </DropdownMenu>
@@ -85,6 +95,7 @@ export default function SidebarUser({ user, collapsed, onNavigate }: SidebarUser
           <ChevronUp aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="end">
+          <SettingsItem onNavigate={onNavigate} />
           <SignOutItem />
         </DropdownMenuContent>
       </DropdownMenu>

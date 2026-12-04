@@ -1,20 +1,33 @@
-# Current Feature
+# Current Feature: Settings Page
 
-<!-- feature name and short description -->
+<!-- A protected /settings page that takes over the profile's Account actions -->
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-Not Started
+In Progress
 
 ## Goals
 
 <!-- Goals and Requirements -->
 
+- Add a `/settings` page in the signed-in app (inside the `(app)` route group, so it shares the dashboard shell)
+- `/settings` is protected: signed-out visitors are sent to sign-in (add it to the proxy matcher)
+- Add a "Settings" link to the user icon dropdown at the bottom of the sidebar, pointing to `/settings`
+- Move the Account section from `/profile` to `/settings`: the password actions (change password, or set password for GitHub-only accounts) and Delete account
+- `/profile` no longer shows the Account section; it keeps the user info and usage stats
+- Moved actions work exactly as before (same server actions, validation, rate limits and emails)
+
 ## Notes
 
 <!-- Any extra notes -->
+
+- The profile's Account section (`src/app/(app)/profile/page.tsx`) holds `ChangePasswordForm`, `SetPasswordForm` and `DeleteAccountDialog` (`src/components/profile/`); move their use to the new page, and move or keep the components in a place that fits (a `settings` folder is optional)
+- "Forgot password" in the request is taken to mean the password actions in that section (change/set password); the separate `/forgot-password` email flow is a public auth page and stays where it is. Confirm if something else was meant
+- Sidebar dropdown lives in `src/components/dashboard/SidebarUser.tsx`; the proxy matcher is in `src/proxy.ts`
+- Update `CLAUDE.md` structure notes (Profile paragraph, protected routes) for the move
+- Add a loading state if other `(app)` pages use one, and keep existing tests passing
 
 ## History
 

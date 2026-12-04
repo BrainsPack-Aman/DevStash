@@ -197,13 +197,13 @@ describe("setPassword", () => {
     expect(setUserPassword).not.toHaveBeenCalled();
   });
 
-  it("sets the password of the signed-in user and refreshes the profile", async () => {
+  it("sets the password of the signed-in user and refreshes the settings page", async () => {
     signedIn();
     vi.mocked(setUserPassword).mockResolvedValue("success");
 
     expect(await setPassword(null, form(newFields))).toEqual({ success: true });
     expect(setUserPassword).toHaveBeenCalledWith("u1", "new-password");
-    expect(revalidatePath).toHaveBeenCalledWith("/profile");
+    expect(revalidatePath).toHaveBeenCalledWith("/settings");
   });
 
   it("refuses an account that already has a password", async () => {
