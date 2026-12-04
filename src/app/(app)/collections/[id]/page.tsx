@@ -6,7 +6,6 @@ import { ArrowLeft, Folder, Star } from "lucide-react";
 
 import CollectionActions from "@/components/dashboard/CollectionActions";
 import CollectionItemCard from "@/components/dashboard/CollectionItemCard";
-import { ItemDrawerProvider } from "@/components/dashboard/ItemDrawer";
 import { getCollectionById } from "@/lib/db/collections";
 import { getItemsByCollection, ITEM_LIST_LIMIT } from "@/lib/db/items";
 import { requireUserId } from "@/lib/session-user";
@@ -78,9 +77,7 @@ export default function CollectionPage({ params }: PageProps<"/collections/[id]"
         </div>
       }
     >
-      <ItemDrawerProvider>
-        <CollectionItemsFromParams params={params} />
-      </ItemDrawerProvider>
+      <CollectionItemsFromParams params={params} />
     </Suspense>
   );
 }

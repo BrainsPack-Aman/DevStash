@@ -15,7 +15,7 @@ import {
   type SidebarSectionsOpen,
 } from "@/lib/sidebar-cookie";
 import type { SessionUser } from "@/types/auth";
-import type { DashboardCollection, ItemType } from "@/types/dashboard";
+import type { DashboardCollection, FavoriteItem, ItemType } from "@/types/dashboard";
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -23,6 +23,7 @@ interface DashboardShellProps {
   initialSectionsOpen: SidebarSectionsOpen;
   itemTypes: ItemType[];
   collections: DashboardCollection[];
+  favoriteItems: FavoriteItem[];
   user: SessionUser;
 }
 
@@ -32,6 +33,7 @@ export default function DashboardShell({
   initialSectionsOpen,
   itemTypes,
   collections: serverCollections,
+  favoriteItems,
   user,
 }: DashboardShellProps) {
   // Collections created in this session show at once, before the server list has caught up.
@@ -69,6 +71,7 @@ export default function DashboardShell({
               onToggleSection={toggleSection}
               itemTypes={itemTypes}
               collections={collections}
+              favoriteItems={favoriteItems}
               user={user}
             />
           </aside>
@@ -96,6 +99,7 @@ export default function DashboardShell({
             onToggleSection={toggleSection}
             itemTypes={itemTypes}
             collections={collections}
+            favoriteItems={favoriteItems}
             user={user}
             onNavigate={() => setMobileOpen(false)}
           />

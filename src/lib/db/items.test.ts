@@ -10,6 +10,7 @@ import {
   getItemsByType,
   getPinnedItems,
   ITEM_LIST_LIMIT,
+  setItemFavorite,
 } from "@/lib/db/items";
 
 // A stand-in for the database: `$transaction` runs its callback against `tx`. Built with
@@ -23,7 +24,7 @@ const { tx, prisma } = vi.hoisted(() => {
   };
   const prisma = {
     itemType: { findFirst: vi.fn() },
-    item: { findFirst: vi.fn(), findMany: vi.fn(), count: vi.fn() },
+    item: { findFirst: vi.fn(), findMany: vi.fn(), count: vi.fn(), updateMany: vi.fn() },
     user: { findUnique: vi.fn() },
     // The second argument (the timeouts) is only inspected by a test, so it is not named here.
     $transaction: vi.fn((...args: [run: (client: typeof tx) => unknown, options?: unknown]) => args[0](tx)),
@@ -278,6 +279,12 @@ describe("updateItem collections", () => {
 });
 
 describe("getFavoriteItems", () => {
+  it("takes a smaller limit when asked", async () => {
+    prisma.item.findMany.mockResolvedValue([]);
+    await getFavoriteItems("u1", 5);
+    expect(prisma.item.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 5 }));
+  });
+
   it("lists only the user's favorites, most recently updated first", async () => {
     prisma.item.findMany.mockResolvedValue([
       {
@@ -303,5 +310,23 @@ describe("getFavoriteItems", () => {
         take: ITEM_LIST_LIMIT,
       }),
     );
+  });
+});
+
+describe("setItemFavorite", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("updates only the user's own item and reports success", async () => {
+    prisma.item.updateMany.mockResolvedValue({ count: 1 });
+    expect(await setItemFavorite("u1", "i1", true)).toBe(true);
+    expect(prisma.item.updateMany).toHaveBeenCalledWith({
+      where: { id: "i1", userId: "u1" },
+      data: { isFavorite: true },
+    });
+  });
+
+  it("returns false when nothing matched (missing or someone else's item)", async () => {
+    prisma.item.updateMany.mockResolvedValue({ count: 0 });
+    expect(await setItemFavorite("u2", "i1", false)).toBe(false);
   });
 });

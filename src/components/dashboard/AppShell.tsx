@@ -7,9 +7,11 @@ import { CollectionOptionsProvider } from "@/components/dashboard/CollectionOpti
 import { CreatedCollectionsProvider } from "@/components/dashboard/CreatedCollections";
 import { CreatedItemsProvider } from "@/components/dashboard/CreatedItems";
 import DashboardShell from "@/components/dashboard/DashboardShell";
+import { ItemDrawerProvider } from "@/components/dashboard/ItemDrawer";
 import { SESSION_ENDED_PATH } from "@/lib/auth-routes";
 import { getAllCollections } from "@/lib/db/collections";
-import { getSystemItemTypes } from "@/lib/db/items";
+import { getFavoriteItems, getSystemItemTypes } from "@/lib/db/items";
+import { SIDEBAR_FAVORITES_LIMIT } from "@/lib/sidebar-favorites";
 import {
   SIDEBAR_COLLAPSED_COOKIE,
   SIDEBAR_SECTION_KEYS,
@@ -34,9 +36,10 @@ export default async function AppShell({ children }: { children: React.ReactNode
     redirect(SESSION_ENDED_PATH);
   }
   const { name, email, image } = session.user;
-  const [itemTypes, collections] = await Promise.all([
+  const [itemTypes, collections, favoriteItems] = await Promise.all([
     getSystemItemTypes(session.user.id),
     getAllCollections(session.user.id),
+    getFavoriteItems(session.user.id, SIDEBAR_FAVORITES_LIMIT),
   ]);
   const initialCollapsed = cookieStore.get(SIDEBAR_COLLAPSED_COOKIE)?.value === "true";
   const initialSectionsOpen = Object.fromEntries(
@@ -47,15 +50,18 @@ export default async function AppShell({ children }: { children: React.ReactNode
     <CreatedItemsProvider>
       <CreatedCollectionsProvider>
       <CollectionOptionsProvider collections={collections.map(({ id, name }) => ({ id, name }))}>
+      <ItemDrawerProvider>
       <DashboardShell
         initialCollapsed={initialCollapsed}
         initialSectionsOpen={initialSectionsOpen}
         itemTypes={itemTypes}
         collections={collections}
+        favoriteItems={favoriteItems}
         user={{ name: name ?? null, email, image: image ?? null }}
       >
         {children}
       </DashboardShell>
+      </ItemDrawerProvider>
       </CollectionOptionsProvider>
       </CreatedCollectionsProvider>
     </CreatedItemsProvider>

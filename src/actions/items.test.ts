@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createFileItem, createItem, deleteItem, fetchLinkMetadata, suggestItemDetails, updateItem } from "@/actions/items";
+import {
+  createFileItem,
+  createItem,
+  deleteItem,
+  fetchLinkMetadata,
+  setItemFavorite,
+  suggestItemDetails,
+  updateItem,
+} from "@/actions/items";
 import { auth } from "@/auth";
 import { suggestWithAi } from "@/lib/ai/suggest";
 import { addDraftCall, findDraft, getAiQuota, startDraft } from "@/lib/db/ai-drafts";
@@ -12,6 +20,7 @@ import {
   deleteItem as deleteItemInDb,
   getItemFile,
   isFilePublicIdUsed,
+  setItemFavorite as setItemFavoriteInDb,
   updateItem as updateItemInDb,
 } from "@/lib/db/items";
 
@@ -31,6 +40,7 @@ vi.mock("@/lib/db/items", () => ({
   deleteItem: vi.fn(),
   getItemFile: vi.fn(),
   isFilePublicIdUsed: vi.fn(),
+  setItemFavorite: vi.fn(),
 }));
 vi.mock("@/lib/cloudinary", async () => {
   // The pure helpers stay real; only the calls that reach Cloudinary are replaced.
@@ -511,5 +521,49 @@ describe("createFileItem", () => {
   it("reports a missing upload", async () => {
     vi.mocked(getAsset).mockResolvedValue(null);
     expect(await createFileItem(input)).toMatchObject({ success: false, error: "That upload was not found." });
+  });
+});
+
+describe("setItemFavorite", () => {
+  it("refuses when signed out", async () => {
+    vi.mocked(auth).mockResolvedValue(null as never);
+    expect((await setItemFavorite("i1", true)).success).toBe(false);
+    expect(setItemFavoriteInDb).not.toHaveBeenCalled();
+  });
+
+  it("favorites the item for the session user", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(setItemFavoriteInDb).mockResolvedValue(true);
+    expect(await setItemFavorite("i1", true)).toEqual({ success: true, data: { isFavorite: true } });
+    expect(setItemFavoriteInDb).toHaveBeenCalledWith("u1", "i1", true);
+  });
+
+  it("removes the favorite", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(setItemFavoriteInDb).mockResolvedValue(true);
+    expect(await setItemFavorite("i1", false)).toEqual({ success: true, data: { isFavorite: false } });
+    expect(setItemFavoriteInDb).toHaveBeenCalledWith("u1", "i1", false);
+  });
+
+  it("reports a missing or foreign item as not found", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u2" } } as never);
+    vi.mocked(setItemFavoriteInDb).mockResolvedValue(false);
+    expect(await setItemFavorite("i1", true)).toEqual({ success: false, error: "Item not found." });
+  });
+
+  it("rejects an empty or oversized id without touching the database", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    expect((await setItemFavorite("", true)).success).toBe(false);
+    expect((await setItemFavorite("x".repeat(61), true)).success).toBe(false);
+    expect(setItemFavoriteInDb).not.toHaveBeenCalled();
+  });
+
+  it("answers with a generic error when the database fails", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(setItemFavoriteInDb).mockRejectedValue(new Error("boom"));
+    expect(await setItemFavorite("i1", true)).toEqual({
+      success: false,
+      error: "Something went wrong. Please try again.",
+    });
   });
 });

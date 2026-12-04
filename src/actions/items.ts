@@ -12,6 +12,7 @@ import {
   deleteItem as deleteItemInDb,
   getItemFile,
   isFilePublicIdUsed,
+  setItemFavorite as setItemFavoriteInDb,
   updateItem as updateItemInDb,
 } from "@/lib/db/items";
 import { UPLOAD_KINDS } from "@/lib/file-types";
@@ -293,6 +294,31 @@ export async function updateItem(itemId: string, data: UpdateItemInput): Promise
     return { success: true, data: item };
   } catch (error) {
     console.error("Updating the item failed:", error);
+    return { success: false, error: "Something went wrong. Please try again." };
+  }
+}
+
+export type SetFavoriteResult =
+  | { success: true; data: { isFavorite: boolean } }
+  | { success: false; error: string };
+
+const favoriteInputSchema = z.object({ id: z.string().min(1).max(60), favorite: z.boolean() });
+
+/** Marks the user's item as a favorite or not. Sets a value, so a repeated request changes nothing. */
+export async function setItemFavorite(itemId: string, favorite: boolean): Promise<SetFavoriteResult> {
+  // The owner always comes from the session, never from the caller.
+  const userId = (await auth())?.user?.id;
+  if (!userId) return { success: false, error: "Your session has expired. Sign in again." };
+
+  const parsed = favoriteInputSchema.safeParse({ id: itemId, favorite });
+  if (!parsed.success) return { success: false, error: "Item not found." };
+
+  try {
+    const updated = await setItemFavoriteInDb(userId, parsed.data.id, parsed.data.favorite);
+    if (!updated) return { success: false, error: "Item not found." };
+    return { success: true, data: { isFavorite: parsed.data.favorite } };
+  } catch (error) {
+    console.error("Changing the item favorite failed:", error);
     return { success: false, error: "Something went wrong. Please try again." };
   }
 }

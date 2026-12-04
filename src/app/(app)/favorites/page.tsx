@@ -3,7 +3,6 @@ import { connection } from "next/server";
 import { Star } from "lucide-react";
 
 import { FavoriteCollectionRow, FavoriteItemRow } from "@/components/dashboard/FavoriteRows";
-import { ItemDrawerProvider } from "@/components/dashboard/ItemDrawer";
 import { getFavoriteCollections } from "@/lib/db/collections";
 import { getFavoriteItems } from "@/lib/db/items";
 import { requireUserId } from "@/lib/session-user";
@@ -78,9 +77,7 @@ export default function FavoritesPage() {
         </div>
       }
     >
-      <ItemDrawerProvider>
-        <Favorites />
-      </ItemDrawerProvider>
+      <Favorites />
     </Suspense>
   );
 }

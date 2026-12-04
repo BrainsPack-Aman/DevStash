@@ -5,15 +5,17 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Folder, LayoutDashboard, Star, type LucideIcon } from "lucide-react";
 
+import { useOpenItem } from "@/components/dashboard/ItemDrawer";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import SidebarUser from "@/components/dashboard/SidebarUser";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { itemColorVar } from "@/lib/item-type-colors";
+import { buildSidebarFavorites } from "@/lib/sidebar-favorites";
 import type { SidebarSectionKey, SidebarSectionsOpen } from "@/lib/sidebar-cookie";
 import type { SessionUser } from "@/types/auth";
-import type { DashboardCollection, ItemType } from "@/types/dashboard";
+import type { DashboardCollection, FavoriteItem, ItemType } from "@/types/dashboard";
 
 type Collection = DashboardCollection;
 
@@ -22,6 +24,7 @@ interface SidebarProps {
   onToggleSection: (key: SidebarSectionKey) => void;
   itemTypes: ItemType[];
   collections: Collection[];
+  favoriteItems: FavoriteItem[];
   user: SessionUser;
   collapsed?: boolean;
   onNavigate?: () => void;
@@ -35,18 +38,21 @@ interface CollectionSection {
   showCount: boolean;
   viewAllHref: string;
   viewAllLabel: string;
-  // recent collections draw their folder outline in their main type color
-  showTypeColor: boolean;
-  collections: Collection[];
+  rows: SectionRow[];
 }
+
+// One line of a section: a collection (a link) or a favorite item (opens the drawer).
+type SectionRow =
+  | { kind: "collection"; id: string; title: string; itemCount?: number; typeColor?: string }
+  | { kind: "item"; id: string; title: string; icon: string; typeColor: string };
 
 const SIDEBAR_LIST_LIMIT = 5;
 const ALL_COLLECTIONS_HREF = "/collections";
-const FAVORITE_COLLECTIONS_HREF = "/collections?filter=favorites";
+const FAVORITES_HREF = "/favorites";
 const PRO_TYPE_SLUGS = new Set(["files", "images"]);
 
 // `collections` arrives most recently updated first.
-function buildCollectionSections(collections: Collection[]): CollectionSection[] {
+function buildCollectionSections(collections: Collection[], favoriteItems: FavoriteItem[]): CollectionSection[] {
   return [
     {
       key: "favorites",
@@ -54,10 +60,14 @@ function buildCollectionSections(collections: Collection[]): CollectionSection[]
       icon: Star,
       iconClassName: "fill-favorite text-favorite",
       showCount: false,
-      viewAllHref: FAVORITE_COLLECTIONS_HREF,
+      viewAllHref: FAVORITES_HREF,
       viewAllLabel: "View all favorites",
-      showTypeColor: false,
-      collections: collections.filter((c) => c.isFavorite),
+      rows: buildSidebarFavorites(collections, favoriteItems, SIDEBAR_LIST_LIMIT).map(
+        (entry): SectionRow =>
+          entry.kind === "item"
+            ? { kind: "item", id: entry.id, title: entry.title, icon: entry.type.icon, typeColor: entry.type.color }
+            : { kind: "collection", id: entry.id, title: entry.title },
+      ),
     },
     {
       key: "recent",
@@ -67,8 +77,16 @@ function buildCollectionSections(collections: Collection[]): CollectionSection[]
       showCount: true,
       viewAllHref: ALL_COLLECTIONS_HREF,
       viewAllLabel: "View all collections",
-      showTypeColor: true,
-      collections: collections.filter((c) => !c.isFavorite),
+      // recent collections draw their folder outline in their main type color
+      rows: collections
+        .filter((c) => !c.isFavorite)
+        .map((c): SectionRow => ({
+          kind: "collection",
+          id: c.id,
+          title: c.name,
+          itemCount: c.itemCount,
+          typeColor: c.primaryType?.color,
+        })),
     },
   ];
 }
@@ -89,29 +107,45 @@ function SectionLabel({ collapsed, children }: { collapsed: boolean; children: R
 
 interface CollectionListProps {
   section: CollectionSection;
-  collections: Collection[];
+  rows: SectionRow[];
   onNavigate?: () => void;
 }
 
-function CollectionList({ section, collections: list, onNavigate }: CollectionListProps) {
+function CollectionList({ section, rows, onNavigate }: CollectionListProps) {
   const Icon = section.icon;
+  const openItem = useOpenItem();
   return (
     <ul className="space-y-0.5">
-      {list.map((collection) => {
-        const typeColor = section.showTypeColor ? collection.primaryType?.color : undefined;
-        return (
-          <li key={collection.id}>
-            <Link href={`/collections/${collection.id}`} onClick={onNavigate} className={LINK_CLASS}>
-              <Icon
-                className={`size-4 shrink-0 ${section.iconClassName} ${typeColor ? "text-item" : ""}`}
-                style={typeColor ? itemColorVar(typeColor) : undefined}
+      {rows.map((row) => (
+        <li key={`${row.kind}:${row.id}`}>
+          {row.kind === "item" ? (
+            <button
+              type="button"
+              onClick={() => {
+                onNavigate?.();
+                openItem(row.id);
+              }}
+              className={`${LINK_CLASS} w-full text-left`}
+            >
+              <ItemTypeIcon
+                iconName={row.icon}
+                className="text-item size-4 shrink-0"
+                style={itemColorVar(row.typeColor)}
               />
-              <span className="flex-1 truncate">{collection.name}</span>
-              {section.showCount && <span className="text-xs">{collection.itemCount}</span>}
+              <span className="flex-1 truncate">{row.title}</span>
+            </button>
+          ) : (
+            <Link href={`/collections/${row.id}`} onClick={onNavigate} className={LINK_CLASS}>
+              <Icon
+                className={`size-4 shrink-0 ${section.iconClassName} ${row.typeColor ? "text-item" : ""}`}
+                style={row.typeColor ? itemColorVar(row.typeColor) : undefined}
+              />
+              <span className="flex-1 truncate">{row.title}</span>
+              {row.itemCount !== undefined && <span className="text-xs">{row.itemCount}</span>}
             </Link>
-          </li>
-        );
-      })}
+          )}
+        </li>
+      ))}
     </ul>
   );
 }
@@ -140,11 +174,7 @@ function CollapsedSectionButton({ section }: { section: CollectionSection }) {
           {section.title}
         </PopoverTitle>
         <div className="max-h-80 overflow-y-auto">
-          <CollectionList
-            section={section}
-            collections={section.collections}
-            onNavigate={() => setOpen(false)}
-          />
+          <CollectionList section={section} rows={section.rows} onNavigate={() => setOpen(false)} />
         </div>
         <Link
           href={section.viewAllHref}
@@ -188,7 +218,7 @@ function ExpandedSection({ section, open, onToggle, onNavigate }: ExpandedSectio
         <div id={listId}>
           <CollectionList
             section={section}
-            collections={section.collections.slice(0, SIDEBAR_LIST_LIMIT)}
+            rows={section.rows.slice(0, SIDEBAR_LIST_LIMIT)}
             onNavigate={onNavigate}
           />
         </div>
@@ -202,13 +232,14 @@ export default function Sidebar({
   onToggleSection,
   itemTypes,
   collections,
+  favoriteItems,
   collapsed = false,
   onNavigate,
   user,
 }: SidebarProps) {
   const linkClass = `${LINK_CLASS} ${collapsed ? "justify-center" : ""}`;
   const pathname = usePathname();
-  const collectionSections = buildCollectionSections(collections);
+  const collectionSections = buildCollectionSections(collections, favoriteItems);
 
   return (
     <div className="flex h-full flex-col">

@@ -7,6 +7,8 @@ import { Pencil, Plus, Star, Trash2 } from "lucide-react";
 import AddItemsDialog from "@/components/dashboard/AddItemsDialog";
 import DeleteCollectionDialog from "@/components/dashboard/DeleteCollectionDialog";
 import EditCollectionDialog from "@/components/dashboard/EditCollectionDialog";
+import { setCollectionFavorite } from "@/actions/collections";
+import { useFavoriteToggle } from "@/components/dashboard/useFavoriteToggle";
 import { Button } from "@/components/ui/button";
 
 interface CollectionActionsProps {
@@ -18,11 +20,15 @@ interface CollectionActionsProps {
   };
 }
 
-/** Favorite, edit and delete buttons for the collection page. Favorite does nothing yet. */
+/** Add items, favorite, edit and delete buttons for the collection page. */
 export default function CollectionActions({
   collection,
 }: CollectionActionsProps) {
   const router = useRouter();
+  const favorite = useFavoriteToggle({
+    isFavorite: collection.isFavorite,
+    save: (wanted) => setCollectionFavorite(collection.id, wanted),
+  });
   const [addOpen, setAddOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -33,10 +39,16 @@ export default function CollectionActions({
         <Plus className="size-4" />
         Add items
       </Button>
-      <Button variant="ghost" size="icon-sm" aria-label="Favorite">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Favorite"
+        aria-pressed={favorite.isFavorite}
+        onClick={favorite.toggle}
+      >
         <Star
           className={
-            collection.isFavorite
+            favorite.isFavorite
               ? "size-4 fill-favorite text-favorite"
               : "size-4"
           }
