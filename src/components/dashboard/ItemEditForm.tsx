@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import CodeEditor from "@/components/dashboard/CodeEditor";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import { SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -126,13 +127,23 @@ export default function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormPr
 
         {showContent && (
           <Field label="Content" htmlFor="item-content" error={errors.content}>
-            <textarea
-              id="item-content"
-              rows={10}
-              className={`${textareaClass} font-mono text-xs`}
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-            />
+            {showLanguage ? (
+              <CodeEditor
+                id="item-content"
+                value={content}
+                language={language}
+                fallbackLanguage={typeName === "command" ? "bash" : "plaintext"}
+                onChange={setContent}
+              />
+            ) : (
+              <textarea
+                id="item-content"
+                rows={10}
+                className={`${textareaClass} font-mono text-xs`}
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+              />
+            )}
           </Field>
         )}
 
