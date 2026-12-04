@@ -25,9 +25,14 @@ async function countItemsByType(collectionIds: string[]) {
   return byCollection;
 }
 
-async function findCollections(userId: string, limit?: number): Promise<DashboardCollection[]> {
+async function findCollections(
+  userId: string,
+  limit?: number,
+  where: Prisma.CollectionWhereInput = {},
+): Promise<DashboardCollection[]> {
   const collections = await prisma.collection.findMany({
-    where: { userId },
+    // userId last, so a filter can never widen the query to another user.
+    where: { ...where, userId },
     orderBy: { updatedAt: "desc" },
     take: limit,
     include: { defaultType: true },
@@ -89,6 +94,12 @@ export function getRecentCollections(
 // Every collection, most recently updated first (the sidebar splits favorites from the rest).
 export function getAllCollections(userId: string): Promise<DashboardCollection[]> {
   return findCollections(userId);
+}
+
+/** One of the user's collections, or null when it does not exist or belongs to someone else. */
+export async function getCollectionById(userId: string, id: string): Promise<DashboardCollection | null> {
+  const [collection] = await findCollections(userId, 1, { id });
+  return collection ?? null;
 }
 
 export async function getCollectionStats(userId: string): Promise<{

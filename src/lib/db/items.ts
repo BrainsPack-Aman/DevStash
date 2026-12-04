@@ -323,6 +323,19 @@ export async function getItemsByType(
   return { items: rows.map((row) => toDashboardItem(row, true)), total };
 }
 
+/** The newest of the user's items in one collection (at most ITEM_LIST_LIMIT), and how many it holds in all. */
+export async function getItemsByCollection(
+  userId: string,
+  collectionId: string,
+): Promise<{ items: DashboardItem[]; total: number }> {
+  const where = { collections: { some: { collectionId } } };
+  const [rows, total] = await Promise.all([
+    findItems(userId, where, ITEM_LIST_LIMIT),
+    prisma.item.count({ where: { ...where, userId } }),
+  ]);
+  return { items: rows.map((row) => toDashboardItem(row, true)), total };
+}
+
 /** A system item type by its URL slug (e.g. "snippets"), or null if there is none. */
 export async function getSystemItemTypeBySlug(
   slug: string,

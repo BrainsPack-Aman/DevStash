@@ -24,5 +24,5 @@ export const proxy = auth((request) => {
 export const config = {
   // Covers /dashboard, /profile and /items and everything under them, plus the
   // sign-in and register pages (signed-in users are sent away from those).
-  matcher: ["/dashboard/:path*", "/profile/:path*", "/items/:path*", "/sign-in", "/register"],
+  matcher: ["/dashboard/:path*", "/profile/:path*", "/items/:path*", "/collections/:path*", "/sign-in", "/register"],
 };
