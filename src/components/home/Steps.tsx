@@ -1,6 +1,5 @@
 import { Minus, Plus } from "lucide-react";
 
-import ComingSoon from "@/components/home/ComingSoon";
 import Reveal from "@/components/home/Reveal";
 import SectionHeading from "@/components/home/SectionHeading";
 import { STEPS, type Step } from "@/lib/home-content";
@@ -22,9 +21,8 @@ function StepItem({ step, number }: { step: Step; number: number }) {
           <Minus aria-hidden className="hidden size-5 group-open:block" />
         </span>
       </summary>
-      <div className="space-y-3 border-t border-current/30 p-5 md:px-6">
+      <div className="border-t border-current/30 p-5 md:px-6">
         <p className="text-lg">{step.text}</p>
-        {step.comingSoon && <ComingSoon>{step.comingSoon}</ComingSoon>}
       </div>
     </details>
   );
