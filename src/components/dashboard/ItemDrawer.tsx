@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { useRouter } from "next/navigation";
 import { Check, Copy, Pencil, Pin, Star } from "lucide-react";
 
+import CodeEditor from "@/components/dashboard/CodeEditor";
 import DeleteItemDialog from "@/components/dashboard/DeleteItemDialog";
 import ItemEditForm from "@/components/dashboard/ItemEditForm";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
@@ -233,9 +234,18 @@ function ItemDetails({
 
         {item.content && (
           <Section title="Content">
-            <pre className="max-h-[40vh] overflow-auto rounded-md border bg-background p-3 font-mono text-xs whitespace-pre-wrap">
-              {item.content}
-            </pre>
+            {["snippet", "command"].includes(item.type.name.toLowerCase()) ? (
+              <CodeEditor
+                readOnly
+                value={item.content}
+                language={item.language}
+                fallbackLanguage={item.type.name.toLowerCase() === "command" ? "bash" : "plaintext"}
+              />
+            ) : (
+              <pre className="max-h-[40vh] overflow-auto rounded-md border bg-background p-3 font-mono text-xs whitespace-pre-wrap">
+                {item.content}
+              </pre>
+            )}
           </Section>
         )}
 

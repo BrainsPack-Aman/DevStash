@@ -14,6 +14,15 @@ Read the Following to get the full context of the project:
 
 DevStash is a Next.js (App Router) + React + TypeScript + Tailwind CSS v4 app. The Next.js app lives in the `devstash/` subdirectory (the parent folder is not the project root); run all commands from there.
 
+## Demo accounts
+
+Dev/demo only (created by `npm run db:seed`, never production):
+
+| User | Email | Password |
+| --- | --- | --- |
+| Demo (free, sample collections and items) | `demo@devstash.io` | `12345678` |
+| Demo Pro (isPro, no sample data) | `demo-pro@devstash.io` | `12345678` |
+
 ## Commands
 
 ```bash

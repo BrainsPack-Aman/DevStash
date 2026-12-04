@@ -1,20 +1,31 @@
 # Current Feature
 
-<!-- feature name and short description -->
+# Current Feature: Code Editor
+
+Add a Monaco Editor component for snippets and commands, with a copy button and macOS window styling.
 
 ## Status
 
 <!-- Not started | In Progress | Completed -->
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Goals and Requirements -->
+- Create a `CodeEditor` component using Monaco Editor with a dark theme
+- Replace the Textarea with `CodeEditor` for snippets and commands only
+- Keep the Textarea for notes, prompts and other non-code types
+- Add macOS-style window dots (red/yellow/green) at the top of the editor
+- Add a quick copy button in the editor header
+- Show the language in the editor header next to the copy button
+- Support both display (readonly) and edit modes
+- Fluid editor height with a max of 400px, and a nice scrollbar that matches the theme
 
 ## Notes
 
-<!-- Any extra notes -->
+- Source spec: `context/features/code-editor-spec.md`
+- Likely places: `ItemEditForm.tsx` and `NewItemDialog.tsx` (edit/create) and `ItemDrawer.tsx` (readonly display of content).
+- Monaco is client-only: load it dynamically (e.g. `@monaco-editor/react`) and check the Next.js 16 docs in `node_modules/next/dist/docs/` before writing code.
 
 ## History
 
