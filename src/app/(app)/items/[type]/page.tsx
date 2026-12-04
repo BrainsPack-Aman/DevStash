@@ -5,7 +5,6 @@ import { connection } from "next/server";
 import { CreatedItemCards } from "@/components/dashboard/CreatedItemCards";
 import FileRow from "@/components/dashboard/FileRow";
 import ItemCard from "@/components/dashboard/ItemCard";
-import { ItemDrawerProvider } from "@/components/dashboard/ItemDrawer";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import { itemColorVar, itemTintStyle } from "@/lib/item-type-colors";
 import { requireUserId } from "@/lib/session-user";
@@ -78,9 +77,7 @@ export default function ItemsTypePage({ params }: PageProps<"/items/[type]">) {
         </div>
       }
     >
-      <ItemDrawerProvider>
-        <ItemsOfTypeFromParams params={params} />
-      </ItemDrawerProvider>
+      <ItemsOfTypeFromParams params={params} />
     </Suspense>
   );
 }

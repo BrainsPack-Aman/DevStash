@@ -240,3 +240,13 @@ export async function deleteCollection(userId: string, id: string): Promise<bool
   const { count } = await prisma.collection.deleteMany({ where: { id, userId } });
   return count > 0;
 }
+
+/**
+ * Sets the favorite flag of one of the user's collections. Returns false when it does not exist or
+ * belongs to someone else. Prisma also bumps `updatedAt`, so a new favorite sorts first on the
+ * Favorites page.
+ */
+export async function setCollectionFavorite(userId: string, id: string, isFavorite: boolean): Promise<boolean> {
+  const { count } = await prisma.collection.updateMany({ where: { id, userId }, data: { isFavorite } });
+  return count > 0;
+}

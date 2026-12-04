@@ -10,6 +10,8 @@ import DeleteItemDialog from "@/components/dashboard/DeleteItemDialog";
 import MarkdownEditor from "@/components/dashboard/MarkdownEditor";
 import ItemEditForm from "@/components/dashboard/ItemEditForm";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
+import { useFavoriteToggle } from "@/components/dashboard/useFavoriteToggle";
+import { setItemFavorite } from "@/actions/items";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { formatLongDate } from "@/lib/format";
@@ -86,6 +88,15 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
     router.refresh();
   }
 
+  function handleFavoriteSaved(id: string, isFavorite: boolean) {
+    // Keep the open item in step; the refresh the toggle starts updates the lists behind it.
+    setState((current) =>
+      current.status === "ready" && current.item.id === id
+        ? { status: "ready", item: { ...current.item, isFavorite } }
+        : current,
+    );
+  }
+
   function handleDeleted(id: string) {
     setDeletedIds((previous) => new Set(previous).add(id));
     setOpen(false);
@@ -104,7 +115,12 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
       <DeletedItemsContext.Provider value={deletedIds}>{children}</DeletedItemsContext.Provider>
       <Sheet open={open} onOpenChange={handleOpenChange}>
         <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
-          <DrawerBody state={state} onSaved={handleSaved} onDeleted={handleDeleted} />
+          <DrawerBody
+            state={state}
+            onSaved={handleSaved}
+            onDeleted={handleDeleted}
+            onFavoriteSaved={handleFavoriteSaved}
+          />
         </SheetContent>
       </Sheet>
     </OpenItemContext.Provider>
@@ -115,14 +131,24 @@ function DrawerBody({
   state,
   onSaved,
   onDeleted,
+  onFavoriteSaved,
 }: {
   state: DrawerState;
   onSaved: (item: ItemDetail) => void;
   onDeleted: (id: string) => void;
+  onFavoriteSaved: (id: string, isFavorite: boolean) => void;
 }) {
   // Keyed by id so edit mode never carries over to another item.
   if (state.status === "ready") {
-    return <ItemDetails key={state.item.id} item={state.item} onSaved={onSaved} onDeleted={onDeleted} />;
+    return (
+      <ItemDetails
+        key={state.item.id}
+        item={state.item}
+        onSaved={onSaved}
+        onDeleted={onDeleted}
+        onFavoriteSaved={onFavoriteSaved}
+      />
+    );
   }
 
   const isError = state.status === "error";
@@ -159,11 +185,18 @@ function ItemDetails({
   item,
   onSaved,
   onDeleted,
+  onFavoriteSaved,
 }: {
   item: ItemDetail;
   onSaved: (item: ItemDetail) => void;
   onDeleted: (id: string) => void;
+  onFavoriteSaved: (id: string, isFavorite: boolean) => void;
 }) {
+  const favorite = useFavoriteToggle({
+    isFavorite: item.isFavorite,
+    save: (wanted) => setItemFavorite(item.id, wanted),
+    onSaved: (isFavorite) => onFavoriteSaved(item.id, isFavorite),
+  });
   const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState(false);
   const copyValue = item.contentType === "URL" ? item.url : item.content;
@@ -208,8 +241,8 @@ function ItemDetails({
       </SheetHeader>
 
       <div className="flex items-center gap-1 border-y px-5 py-2">
-        <Button variant="ghost" size="sm" aria-pressed={item.isFavorite}>
-          <Star className={item.isFavorite ? "size-4 fill-favorite text-favorite" : "size-4"} />
+        <Button variant="ghost" size="sm" aria-pressed={favorite.isFavorite} onClick={favorite.toggle}>
+          <Star className={favorite.isFavorite ? "size-4 fill-favorite text-favorite" : "size-4"} />
           Favorite
         </Button>
         <Button variant="ghost" size="sm" aria-pressed={item.isPinned}>

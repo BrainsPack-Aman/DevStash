@@ -7,6 +7,7 @@ import {
   deleteCollection as deleteCollectionInDb,
   listItemOptions,
   removeItemFromCollection as removeItemFromCollectionInDb,
+  setCollectionFavorite as setCollectionFavoriteInDb,
   updateCollection as updateCollectionInDb,
 } from "@/lib/db/collections";
 import { getFieldErrors } from "@/lib/form-errors";
@@ -103,6 +104,32 @@ export async function removeItemFromCollection(collectionId: string, itemId: str
     return { success: true };
   } catch (error) {
     console.error("Removing the item from the collection failed:", error);
+    return { success: false, error: "Something went wrong. Please try again." };
+  }
+}
+
+export type SetCollectionFavoriteResult =
+  | { success: true; data: { isFavorite: boolean } }
+  | { success: false; error: string };
+
+/** Marks the user's collection as a favorite or not. Sets a value, so a repeated request changes nothing. */
+export async function setCollectionFavorite(
+  collectionId: string,
+  favorite: boolean,
+): Promise<SetCollectionFavoriteResult> {
+  const userId = (await auth())?.user?.id;
+  if (!userId) return { success: false, error: "Your session has expired. Sign in again." };
+
+  if (typeof collectionId !== "string" || !collectionId || collectionId.length > 60 || typeof favorite !== "boolean") {
+    return { success: false, error: "Collection not found." };
+  }
+
+  try {
+    const updated = await setCollectionFavoriteInDb(userId, collectionId, favorite);
+    if (!updated) return { success: false, error: "Collection not found." };
+    return { success: true, data: { isFavorite: favorite } };
+  } catch (error) {
+    console.error("Changing the collection favorite failed:", error);
     return { success: false, error: "Something went wrong. Please try again." };
   }
 }

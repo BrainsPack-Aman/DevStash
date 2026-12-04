@@ -4,8 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal, Pencil, Star, Trash2 } from "lucide-react";
 
+import { setCollectionFavorite } from "@/actions/collections";
 import DeleteCollectionDialog from "@/components/dashboard/DeleteCollectionDialog";
 import EditCollectionDialog from "@/components/dashboard/EditCollectionDialog";
+import { useFavoriteToggle } from "@/components/dashboard/useFavoriteToggle";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,11 +25,15 @@ interface CollectionCardMenuProps {
   };
 }
 
-/** The 3-dots menu of a collection card: favorite (not built yet), edit and delete. */
+/** The 3-dots menu of a collection card: favorite, edit and delete. */
 export default function CollectionCardMenu({
   collection,
 }: CollectionCardMenuProps) {
   const router = useRouter();
+  const favorite = useFavoriteToggle({
+    isFavorite: collection.isFavorite,
+    save: (wanted) => setCollectionFavorite(collection.id, wanted),
+  });
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -47,9 +53,9 @@ export default function CollectionCardMenu({
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-40">
-          <DropdownMenuItem>
-            <Star />
-            Favorite
+          <DropdownMenuItem onClick={favorite.toggle}>
+            <Star className={favorite.isFavorite ? "fill-favorite text-favorite" : undefined} />
+            {favorite.isFavorite ? "Unfavorite" : "Favorite"}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setEditOpen(true)}>
             <Pencil />

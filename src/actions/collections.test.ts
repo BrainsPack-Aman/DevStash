@@ -5,6 +5,7 @@ import {
   deleteCollection,
   getItemOptions,
   removeItemFromCollection,
+  setCollectionFavorite,
   updateCollection,
 } from "@/actions/collections";
 import { auth } from "@/auth";
@@ -13,6 +14,7 @@ import {
   deleteCollection as deleteCollectionInDb,
   listItemOptions,
   removeItemFromCollection as removeItemFromCollectionInDb,
+  setCollectionFavorite as setCollectionFavoriteInDb,
   updateCollection as updateCollectionInDb,
 } from "@/lib/db/collections";
 
@@ -23,6 +25,7 @@ vi.mock("@/lib/db/collections", () => ({
   addItemsToCollection: vi.fn(),
   removeItemFromCollection: vi.fn(),
   listItemOptions: vi.fn(),
+  setCollectionFavorite: vi.fn(),
 }));
 
 const signedIn = () => vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
@@ -176,5 +179,44 @@ describe("getItemOptions", () => {
     signedIn();
     vi.mocked(listItemOptions).mockResolvedValue(null);
     expect(await getItemOptions("c9")).toEqual({ success: false, error: "Collection not found." });
+  });
+});
+
+describe("setCollectionFavorite", () => {
+  it("refuses when signed out", async () => {
+    vi.mocked(auth).mockResolvedValue(null as never);
+    expect((await setCollectionFavorite("c1", true)).success).toBe(false);
+    expect(setCollectionFavoriteInDb).not.toHaveBeenCalled();
+  });
+
+  it("favorites and unfavorites for the session user", async () => {
+    signedIn();
+    vi.mocked(setCollectionFavoriteInDb).mockResolvedValue(true);
+    expect(await setCollectionFavorite("c1", true)).toEqual({ success: true, data: { isFavorite: true } });
+    expect(await setCollectionFavorite("c1", false)).toEqual({ success: true, data: { isFavorite: false } });
+    expect(setCollectionFavoriteInDb).toHaveBeenNthCalledWith(1, "u1", "c1", true);
+    expect(setCollectionFavoriteInDb).toHaveBeenNthCalledWith(2, "u1", "c1", false);
+  });
+
+  it("reports a missing or foreign collection as not found", async () => {
+    signedIn();
+    vi.mocked(setCollectionFavoriteInDb).mockResolvedValue(false);
+    expect(await setCollectionFavorite("c9", true)).toEqual({ success: false, error: "Collection not found." });
+  });
+
+  it("rejects an empty or oversized id without touching the database", async () => {
+    signedIn();
+    expect((await setCollectionFavorite("", true)).success).toBe(false);
+    expect((await setCollectionFavorite("x".repeat(61), true)).success).toBe(false);
+    expect(setCollectionFavoriteInDb).not.toHaveBeenCalled();
+  });
+
+  it("answers with a generic error when the database fails", async () => {
+    signedIn();
+    vi.mocked(setCollectionFavoriteInDb).mockRejectedValue(new Error("boom"));
+    expect(await setCollectionFavorite("c1", true)).toEqual({
+      success: false,
+      error: "Something went wrong. Please try again.",
+    });
   });
 });

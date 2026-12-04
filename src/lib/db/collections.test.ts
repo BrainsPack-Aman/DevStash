@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { prisma } = vi.hoisted(() => {
   const prisma = {
-    collection: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+    collection: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     itemType: { findMany: vi.fn() },
     $queryRaw: vi.fn(),
     item: { findMany: vi.fn() },
@@ -20,6 +20,7 @@ import {
   getFavoriteCollections,
   listItemOptions,
   removeItemFromCollection,
+  setCollectionFavorite,
 } from "./collections";
 
 beforeEach(() => {
@@ -166,5 +167,21 @@ describe("getFavoriteCollections", () => {
 
     const [collection] = await getFavoriteCollections("u1");
     expect(collection).toMatchObject({ id: "c1", isFavorite: true, itemCount: 2 });
+  });
+});
+
+describe("setCollectionFavorite", () => {
+  it("updates only the user's own collection and reports success", async () => {
+    prisma.collection.updateMany.mockResolvedValue({ count: 1 });
+    expect(await setCollectionFavorite("u1", "c1", true)).toBe(true);
+    expect(prisma.collection.updateMany).toHaveBeenCalledWith({
+      where: { id: "c1", userId: "u1" },
+      data: { isFavorite: true },
+    });
+  });
+
+  it("returns false when nothing matched (missing or someone else's collection)", async () => {
+    prisma.collection.updateMany.mockResolvedValue({ count: 0 });
+    expect(await setCollectionFavorite("u2", "c1", false)).toBe(false);
   });
 });

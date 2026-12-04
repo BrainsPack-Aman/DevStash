@@ -73,11 +73,11 @@ export async function getRecentItems(userId: string, limit = RECENT_ITEMS_LIMIT)
 }
 
 /** The user's favorite items, most recently updated first (at most `ITEM_LIST_LIMIT`). */
-export async function getFavoriteItems(userId: string): Promise<FavoriteItem[]> {
+export async function getFavoriteItems(userId: string, limit = ITEM_LIST_LIMIT): Promise<FavoriteItem[]> {
   const rows = await prisma.item.findMany({
     where: { userId, isFavorite: true },
     orderBy: { updatedAt: "desc" },
-    take: ITEM_LIST_LIMIT,
+    take: limit,
     select: { id: true, title: true, updatedAt: true, itemType: { select: { name: true, icon: true, color: true } } },
   });
   return rows.map((row) => ({
@@ -289,6 +289,16 @@ export async function updateItem(
  */
 export async function deleteItem(userId: string, id: string): Promise<boolean> {
   const { count } = await prisma.item.deleteMany({ where: { id, userId } });
+  return count > 0;
+}
+
+/**
+ * Sets the favorite flag of one of the user's items. Returns false when the item does not exist or
+ * belongs to someone else. Setting a value (not flipping it) keeps repeated requests harmless.
+ * Prisma also bumps `updatedAt`, so a new favorite sorts first on the Favorites page.
+ */
+export async function setItemFavorite(userId: string, id: string, isFavorite: boolean): Promise<boolean> {
+  const { count } = await prisma.item.updateMany({ where: { id, userId }, data: { isFavorite } });
   return count > 0;
 }
 
