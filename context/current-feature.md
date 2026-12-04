@@ -1,28 +1,24 @@
-# Current Feature: File List View
+# Current Feature
 
-Display `/items/files` as a single-column list (like Google Drive or Dropbox) instead of grid cards. Spec: `context/features/file-display-spec.md`.
+<!-- feature name and short description -->
 
 ## Status
 
-In Progress
+<!-- Not started | In Progress | Completed -->
+
+Not Started
 
 ## Goals
 
-- `/items/files` shows a single-column list of rows instead of the card grid
-- Each row shows: file icon (by extension), file name, file size, upload date and a download button
-- Row hover highlight
-- Clicking a row opens the ItemDrawer
-- The download button downloads the file directly and stops propagation (does not open the drawer)
-- Responsive: on mobile, the info stacks vertically
+<!-- Goals and Requirements -->
 
 ## Notes
 
-- Applies to the Files list only; other item types keep the grid (`/items/images` is not part of this spec).
-- File name, size and format come from `fileName`, `fileSize` and `fileFormat`; the list query (`getItemsByType` / `DashboardItem`) does not select them yet, so it needs extending.
-- Download goes through the existing proxy `GET /api/items/[id]/download` (see `FileAttachment.tsx`), which already handles missing files.
-- Rows open the drawer through the existing `useOpenItem` hook; deleted and newly created items should still show or hide at once (`useIsItemDeleted`, `CreatedItemCards`).
+<!-- Any extra notes -->
 
 ## History
+
+<!-- Keep this updated . Earliest to the latest  -->
 
 <!-- Keep this updated . Earliest to the latest  -->
 
@@ -68,3 +64,5 @@ In Progress
 - **Markdown editor:** Added `src/components/dashboard/MarkdownEditor.tsx`, a client component with Write and Preview tabs (`react-markdown` and `remark-gfm`, both newly installed), the same dark container and header as `CodeEditor`, a copy button and a height that follows the content up to 400px. Editing opens on Write. Viewing (readonly) opens on Preview and also has a switch: the first tab is labelled Markdown and shows the raw text, which can be selected but not edited (this changed the spec's "readonly shows only Preview"). The item drawer uses it for note and prompt content and `ItemEditForm.tsx` uses it for editing. The preview is styled by a `.markdown-preview` class in `globals.css` (h1-h6, code blocks, inline code, lists, blockquotes, blue links, tables) with a thin `dark-scroll` scrollbar. No migration. Type check and lint pass. Open follow-ups: not tried in a browser, the New item dialog is unchanged (it has only a paste box, so Write/Preview there needs a redesign), and the preview colors are fixed dark values, not theme tokens.
 
 - **File upload with Cloudinary:** File and image items are stored as private (`authenticated`) Cloudinary assets under `devstash/images|files/<userId>/<uuid>`. All SDK access is in `src/lib/cloudinary.ts` (upload, metadata lookup, delete, server-signed URLs, public ID helpers); the allowed types, size limits (images 5 MB, files 10 MB) and shared checks are in `src/lib/file-types.ts`, and `src/lib/file-sniff.ts` checks the real bytes (image signatures, PDF header, UTF-8 text, JSON parses, SVGs with scripts or embedded content refused). `POST /api/upload` needs a session, is rate limited (20 per 10 minutes), validates, uploads and returns only the public ID and display metadata; `DELETE /api/upload` removes an unattached upload in the caller's own folder. `createFileItem` (`src/actions/items.ts`) accepts only a public ID in the user's folder, re-reads size, format and original name from Cloudinary, refuses an asset an item already uses and removes the asset if saving fails. `GET /api/items/[id]/download` finds the file from the item's own row for the session user, streams it with our own content type, `nosniff` and a sandboxing CSP (inline only for images), and answers 404 for missing or foreign files. `deleteItem` deletes the Cloudinary asset first (from the database row), then the item, so a Cloudinary failure keeps the item for a retry. UI: `FileUpload.tsx` (drag and drop, picker, validation, progress, preview, remove) in the New item dialog (new File and Image types, unsaved uploads are removed on close) and `FileAttachment.tsx` in the item drawer (image preview, file details, Download, "no longer available" state). Migration `item_file_metadata` adds `filePublicId` (unique), `fileResourceType`, `fileFormat` and `fileMimeType` (applied to the development branch only). Needs `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` (without them uploads answer "not available"). Unit tested (595 tests in total). Open follow-ups: not tried against a real Cloudinary account or in a browser, lists and the drawer still read the demo user's items so a signed-in user's own file items show only for the demo user, an upload abandoned by closing the tab is not swept up, if the asset delete succeeds but the item delete fails the item shows as unavailable until deleted again, and production needs the three variables plus `npm run db:deploy`.
+
+- **File list view:** `/items/files` now shows one row per file instead of the card grid (`src/components/dashboard/FileRow.tsx`, used by `src/app/(app)/items/[type]/page.tsx` for the `files` slug only; other types, including images, keep the grid). A row has an icon chosen by extension (`src/lib/file-icons.ts`), the title (and the stored file name when it differs), size, upload date and a Download button; it highlights on hover, opens the item drawer on click, Enter or Space, and stacks its info vertically on phones. The Download button stops propagation and downloads straight away through the download proxy (`src/lib/download-file.ts`, now shared with `FileAttachment`), with a toast when the file is missing or fails. Deleted rows disappear at once and newly created files show first (`CreatedItemCards` gained `asRows`). `getItemsByType` and the other list queries now also return `fileName`, `fileSize` and `fileFormat` (optional fields on `DashboardItem`). No migration. Unit tested for the icon mapping (597 tests in total). Open follow-ups: not looked at in a browser or at phone width, the loading skeleton is still the card grid for every type, and the list query and `FileRow` have no unit tests.
