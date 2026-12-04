@@ -302,9 +302,13 @@ model Item {
   url String?
 
   // FILE
-  fileUrl  String? // Cloudflare R2 URL / object key
-  fileName String? // original filename
-  fileSize Int? // bytes
+  fileUrl          String? // Cloudinary secure_url (never sent to the browser)
+  fileName         String? // original filename
+  fileSize         Int? // bytes
+  filePublicId     String? @unique // Cloudinary public_id
+  fileResourceType String? // "image" | "raw"
+  fileFormat       String? // extension, e.g. "png"
+  fileMimeType     String? // derived on the server from the extension
 
   isFavorite Boolean   @default(false)
   isPinned   Boolean   @default(false)
@@ -473,7 +477,7 @@ export const SYSTEM_ITEM_TYPES: SystemItemType[] = [
 | Database         | **Neon** (serverless PostgreSQL)                          |
 | ORM              | **Prisma 7** — always check the latest docs               |
 | Caching          | Redis *(maybe — defer until needed)*                      |
-| File storage     | **Cloudflare R2** (S3-compatible)                         |
+| File storage     | **Cloudinary** (private `authenticated` assets)           |
 | Auth             | **Auth.js / NextAuth v5** — email/password + GitHub OAuth |
 | AI               | **OpenAI `gpt-5-nano`**                                   |
 | Styling          | **Tailwind CSS v4** + **shadcn/ui**                       |
@@ -493,12 +497,10 @@ AUTH_SECRET=
 AUTH_GITHUB_ID=
 AUTH_GITHUB_SECRET=
 
-# Cloudflare R2
-R2_ACCOUNT_ID=
-R2_ACCESS_KEY_ID=
-R2_SECRET_ACCESS_KEY=
-R2_BUCKET_NAME=
-R2_PUBLIC_URL=
+# Cloudinary (server only)
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
 
 # OpenAI
 OPENAI_API_KEY=
@@ -519,8 +521,8 @@ flowchart LR
     U[Browser<br/>Next.js client components] -->|Server Actions / API routes| N[Next.js 16 server]
 
     N -->|Prisma 7 + driver adapter| DB[(Neon PostgreSQL)]
-    N -->|Presigned upload URLs| R2[(Cloudflare R2)]
-    U -->|Direct file upload| R2
+    U -->|Upload file bytes| N
+    N -->|Validated upload, signed downloads| CL[(Cloudinary)]
     N -->|Auth.js v5| GH[GitHub OAuth]
     N -->|AI calls - Pro| AI[OpenAI gpt-5-nano]
     N -->|Checkout / Portal| ST[Stripe]
@@ -534,15 +536,16 @@ flowchart LR
 sequenceDiagram
     participant C as Client
     participant S as Next.js server
-    participant R as Cloudflare R2
+    participant R as Cloudinary
     participant D as Neon DB
 
-    C->>S: Request upload (fileName, size, mimeType)
-    S->>S: Check auth + Pro + size limits
-    S-->>C: Presigned PUT URL
-    C->>R: PUT file
-    C->>S: Confirm upload
-    S->>D: Create Item (contentType = FILE, fileUrl, fileName, fileSize)
+    C->>S: POST /api/upload (file bytes, kind)
+    S->>S: Check auth, rate limit, size, extension, MIME, real content
+    S->>R: Upload as private asset in devstash/<kind>/<userId>/
+    S-->>C: publicId, name, size, format
+    C->>S: createFileItem (publicId, title, tags)
+    S->>R: Read back size, format, name (never trusts the client)
+    S->>D: Create Item (contentType = FILE, Cloudinary metadata)
     S-->>C: Item created
 ```
 
@@ -679,7 +682,8 @@ export const ITEM_TYPE_ICONS: Record<string, LucideIcon> = {
 | `/search?q=`              | Search results                            |
 | `/settings`               | Profile, theme, export                    |
 | `/settings/billing`       | Stripe plan management                    |
-| `/api/upload`             | Presigned R2 upload URLs                  |
+| `/api/upload`             | Validated file and image upload (Cloudinary) |
+| `/api/items/[id]/download`| Authenticated download and preview proxy  |
 | `/api/ai/*`               | AI endpoints (tags, summary, explain, optimize) |
 | `/api/webhooks/stripe`    | Stripe webhook handler                    |
 
@@ -698,7 +702,7 @@ Changes made from the original notes, and things worth deciding early:
 5. **Email/password auth** needs `User.hashedPassword` (bcrypt/argon2). Note that Auth.js's Credentials provider requires the JWT session strategy.
 6. **Search:** start with Postgres `ILIKE` across title/content/tags; move to Postgres full-text search (`tsvector`) or `pg_trgm` when it gets slow.
 7. **AI cost control:** rate-limit AI endpoints per user, even for Pro.
-8. **File limits:** decide max file size and allowed MIME types for R2 uploads.
+8. **File limits:** decided: images 5 MB (png, jpg, jpeg, gif, webp, svg), files 10 MB (pdf, txt, md, json, yaml, yml, xml, csv, toml, ini), checked against the real bytes (`src/lib/file-types.ts`, `file-sniff.ts`).
 9. **Export formats:** JSON and ZIP for Pro — consider Markdown export too.
 10. **Redis:** skip for MVP; add only if caching or rate limiting needs it.
 
@@ -715,7 +719,7 @@ Changes made from the original notes, and things worth deciding early:
 | Neon              | https://neon.tech/docs                                               |
 | Auth.js (v5)      | https://authjs.dev                                                   |
 | Auth.js Prisma adapter | https://authjs.dev/getting-started/adapters/prisma              |
-| Cloudflare R2     | https://developers.cloudflare.com/r2/                                |
+| Cloudinary        | https://cloudinary.com/documentation                                 |
 | OpenAI API        | https://platform.openai.com/docs                                     |
 | Stripe Billing    | https://docs.stripe.com/billing/subscriptions/overview               |
 | Tailwind CSS v4   | https://tailwindcss.com/docs                                         |
