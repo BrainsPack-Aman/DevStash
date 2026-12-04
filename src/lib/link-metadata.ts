@@ -1,5 +1,9 @@
+import { lookup as lookupCallback } from "node:dns";
 import { lookup } from "node:dns/promises";
+import http from "node:http";
+import https from "node:https";
 import { isIP } from "node:net";
+import { Readable } from "node:stream";
 
 import type { LinkMetadata } from "@/lib/item-guess";
 
@@ -84,22 +88,66 @@ function isPrivateIpv4(ip: string): boolean {
   );
 }
 
-/** True for loopback, private, link-local, unspecified, multicast and reserved addresses. */
+/** The 16 bytes of an IPv6 address, or null when it cannot be parsed. */
+function ipv6Bytes(ip: string): number[] | null {
+  let text = ip.toLowerCase().split("%")[0];
+
+  // A dotted IPv4 tail (::ffff:1.2.3.4) becomes two hex groups.
+  const tail = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
+  if (tail) {
+    const [a, b, c, d] = tail.slice(1).map(Number);
+    if ([a, b, c, d].some((n) => n > 255)) return null;
+    text = text.slice(0, tail.index) + ((a << 8) | b).toString(16) + ":" + ((c << 8) | d).toString(16);
+  }
+
+  const halves = text.split("::");
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const rest = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const missing = 8 - head.length - rest.length;
+  if (halves.length === 2 ? missing < 1 : missing !== 0) return null;
+
+  const groups = [...head, ...(halves.length === 2 ? Array<string>(missing).fill("0") : []), ...rest];
+  const bytes: number[] = [];
+  for (const group of groups) {
+    if (!/^[0-9a-f]{1,4}$/.test(group)) return null;
+    const value = parseInt(group, 16);
+    bytes.push(value >> 8, value & 0xff);
+  }
+  return bytes.length === 16 ? bytes : null;
+}
+
+/**
+ * True for loopback, private, link-local, unspecified, multicast and reserved addresses.
+ * An IPv6 address that wraps an IPv4 one (mapped, NAT64, 6to4, compatible) is judged by
+ * the IPv4 address inside it, in whatever notation it is written.
+ */
 export function isPrivateIp(ip: string): boolean {
   const version = isIP(ip);
   if (version === 4) return isPrivateIpv4(ip);
   if (version !== 6) return true;
 
-  const address = ip.toLowerCase();
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(address);
-  if (mapped) return isPrivateIpv4(mapped[1]);
+  const bytes = ipv6Bytes(ip);
+  if (!bytes) return true;
+
+  const embedded = (offset: number) => bytes.slice(offset, offset + 4).join(".");
+  const zeros = (from: number, to: number) => bytes.slice(from, to).every((byte) => byte === 0);
+
+  // ::, ::1 and the IPv4-compatible ::a.b.c.d (0.0.0.x counts as private)
+  if (zeros(0, 12)) return isPrivateIpv4(embedded(12));
+  // IPv4-mapped ::ffff:0:0/96
+  if (zeros(0, 10) && bytes[10] === 0xff && bytes[11] === 0xff) return isPrivateIpv4(embedded(12));
+  // NAT64 64:ff9b::/96
+  if (bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b && zeros(4, 12)) {
+    return isPrivateIpv4(embedded(12));
+  }
+  // 6to4 2002::/16 carries the IPv4 address in bytes 2-5
+  if (bytes[0] === 0x20 && bytes[1] === 0x02) return isPrivateIpv4(embedded(2));
 
   return (
-    address === "::" ||
-    address === "::1" ||
-    /^f[cd]/.test(address) ||
-    /^fe[89ab]/.test(address) ||
-    address.startsWith("ff")
+    (bytes[0] & 0xfe) === 0xfc || // fc00::/7 unique local
+    (bytes[0] === 0xfe && (bytes[1] & 0xc0) === 0x80) || // fe80::/10 link-local
+    bytes[0] === 0xff // multicast
   );
 }
 
@@ -135,6 +183,53 @@ export async function isPublicUrl(input: string, resolve: Lookup = dnsLookup): P
 // Fetching
 // ---------------------------------------------------------------------------
 
+/**
+ * A fetch whose connection can only go to a public address. The addresses the host
+ * resolves to are checked at connect time, by the same lookup that picks the one
+ * to connect to, so a name that answers differently a second time cannot reach
+ * a private address (DNS rebinding). IP literals are checked by isPublicUrl.
+ */
+function guardedLookup(
+  hostname: string,
+  options: { all?: boolean; family?: number },
+  callback: (error: Error | null, address?: string | { address: string; family: number }[], family?: number) => void,
+) {
+  lookupCallback(hostname, { ...options, all: true }, (error, addresses) => {
+    if (error) return callback(error);
+    if (addresses.length === 0 || addresses.some(({ address }) => isPrivateIp(address))) {
+      return callback(new Error("The address is not public."));
+    }
+    if (options.all) return callback(null, addresses);
+    return callback(null, addresses[0].address, addresses[0].family);
+  });
+}
+
+const guardedFetch: typeof fetch = (input, init) =>
+  new Promise<Response>((resolve, reject) => {
+    const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+    const signal = init?.signal ?? undefined;
+    const headers = Object.fromEntries(new Headers(init?.headers).entries());
+    const client = url.protocol === "https:" ? https : http;
+
+    const request = client.request(
+      url,
+      { method: "GET", headers, lookup: guardedLookup as never, signal },
+      (message) => {
+        const responseHeaders = new Headers();
+        for (const [name, value] of Object.entries(message.headers)) {
+          if (Array.isArray(value)) value.forEach((entry) => responseHeaders.append(name, entry));
+          else if (value !== undefined) responseHeaders.set(name, value);
+        }
+        const status = message.statusCode ?? 502;
+        const body = status >= 300 && status < 400 ? null : (Readable.toWeb(message) as ReadableStream<Uint8Array>);
+        if (!body) message.resume();
+        resolve(new Response(body, { status, headers: responseHeaders }));
+      },
+    );
+    request.on("error", reject);
+    request.end();
+  });
+
 interface FetchDeps {
   fetch?: typeof fetch;
   resolve?: Lookup;
@@ -164,7 +259,7 @@ async function readLimited(response: Response): Promise<string> {
  * Throws when the page cannot be read.
  */
 export async function fetchPageMetadata(url: string, deps: FetchDeps = {}): Promise<LinkMetadata> {
-  const doFetch = deps.fetch ?? fetch;
+  const doFetch = deps.fetch ?? guardedFetch;
   const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
 
   let current = url;

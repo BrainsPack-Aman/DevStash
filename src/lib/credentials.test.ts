@@ -1,12 +1,18 @@
 import { hash } from "bcryptjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { EmailNotVerifiedError, verifyCredentials } from "@/lib/credentials";
+import { EmailNotVerifiedError, RateLimitedError, verifyCredentials } from "@/lib/credentials";
 import { findUserByEmail } from "@/lib/db/users";
+import { checkRateLimit, resetActionRateLimit } from "@/lib/rate-limit";
 
 // next-auth itself only loads inside Next.js, so only the error class is stood in.
 vi.mock("next-auth", () => ({ CredentialsSignin: class CredentialsSignin extends Error {} }));
 vi.mock("@/lib/db/users", () => ({ findUserByEmail: vi.fn() }));
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
+  checkRateLimit: vi.fn(),
+  resetActionRateLimit: vi.fn(),
+}));
 
 // A low cost keeps the test fast; compare reads the cost from the hash.
 const hashedPassword = await hash("password123", 4);
@@ -23,6 +29,35 @@ describe("verifyCredentials", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(findUserByEmail).mockResolvedValue(user);
+    vi.mocked(checkRateLimit).mockResolvedValue({ success: true, remaining: 4, reset: 0 });
+  });
+
+  describe("rate limit", () => {
+    const request = new Request("http://localhost/api/auth/callback/credentials", {
+      headers: { "x-forwarded-for": "203.0.113.9" },
+    });
+
+    it("counts the attempt by address and email, from the request headers", async () => {
+      await verifyCredentials({ email: " Test@Test.com ", password: "wrong-password" }, request);
+
+      expect(checkRateLimit).toHaveBeenCalledWith("login", "203.0.113.9", "test@test.com");
+      expect(resetActionRateLimit).not.toHaveBeenCalled();
+    });
+
+    it("refuses without checking the password or the database once the limit is reached", async () => {
+      vi.mocked(checkRateLimit).mockResolvedValue({ success: false, remaining: 0, reset: Date.now() + 60_000 });
+
+      await expect(
+        verifyCredentials({ email: user.email, password: "password123" }, request),
+      ).rejects.toBeInstanceOf(RateLimitedError);
+      expect(findUserByEmail).not.toHaveBeenCalled();
+    });
+
+    it("clears the count after the right password", async () => {
+      await verifyCredentials({ email: user.email, password: "password123" }, request);
+
+      expect(resetActionRateLimit).toHaveBeenCalledWith("login", user.email);
+    });
   });
 
   it("returns the user, without the hash, for the right password", async () => {

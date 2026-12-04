@@ -34,13 +34,20 @@ describe("parseHtmlMetadata", () => {
 });
 
 describe("isPrivateIp", () => {
-  it.each(["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254", "0.0.0.0", "100.64.0.1", "::1", "::", "fd00::1", "fe80::1", "::ffff:127.0.0.1"])(
+  it.each(["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254", "0.0.0.0", "100.64.0.1", "::1", "::", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "::ffff:7f00:1", "::ffff:a9fe:a9fe", "::ffff:c0a8:101", "0:0:0:0:0:ffff:7f00:1", "64:ff9b::7f00:1", "64:ff9b::a9fe:a9fe", "2002:7f00:1::", "2002:a9fe:a9fe::1", "::127.0.0.1", "ff02::1"])(
     "treats %s as private",
     (ip) => expect(isPrivateIp(ip)).toBe(true),
   );
 
-  it.each(["93.184.216.34", "8.8.8.8", "172.32.0.1", "2606:4700:4700::1111"])("treats %s as public", (ip) =>
+  it.each(["93.184.216.34", "8.8.8.8", "172.32.0.1", "2606:4700:4700::1111", "::ffff:5db8:d822", "64:ff9b::5db8:d822", "2002:5db8:d822::1"])("treats %s as public", (ip) =>
     expect(isPrivateIp(ip)).toBe(false),
+  );
+});
+
+describe("isPublicUrl with IPv6 literals", () => {
+  it.each(["http://[::ffff:127.0.0.1]/", "http://[::ffff:169.254.169.254]/", "http://[::ffff:10.0.0.1]/"])(
+    "rejects %s (the URL parser rewrites it to hex form)",
+    async (url) => expect(await isPublicUrl(url, publicHost)).toBe(false),
   );
 });
 

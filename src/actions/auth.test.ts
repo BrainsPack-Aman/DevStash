@@ -11,7 +11,6 @@ import {
   INVALID_CREDENTIALS_MESSAGE,
   SIGN_IN_FAILED_MESSAGE,
 } from "@/lib/auth-errors";
-import { checkActionRateLimit, resetActionRateLimit } from "@/lib/rate-limit";
 
 // next-auth itself only loads inside Next.js, so only the error class is stood in.
 vi.mock("next-auth", () => ({
@@ -22,11 +21,6 @@ vi.mock("next-auth", () => ({
 vi.mock("@/auth", () => ({ signIn: vi.fn(), signOut: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/auth-cookies", () => ({ clearAuthCookies: vi.fn(), clearSessionCookies: vi.fn() }));
-vi.mock("@/lib/rate-limit", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
-  checkActionRateLimit: vi.fn(),
-  resetActionRateLimit: vi.fn(),
-}));
 
 function form(values: Record<string, string>) {
   const data = new FormData();
@@ -46,7 +40,6 @@ const credentials = { email: " Brad@Example.com ", password: "password123" };
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(checkActionRateLimit).mockResolvedValue({ success: true, remaining: 4, reset: 0 });
 });
 
 describe("signInWithCredentials", () => {
@@ -116,46 +109,14 @@ describe("signInWithCredentials", () => {
     await expect(signInWithCredentials(null, form(credentials))).rejects.toBe(redirect);
   });
 
-  describe("rate limit", () => {
-    it("refuses without signing in once the limit is reached", async () => {
-      vi.mocked(checkActionRateLimit).mockResolvedValue({
-        success: false,
-        remaining: 0,
-        reset: Date.now() + 5 * 60_000,
-      });
+  it("shows the rate limit message when the sign-in check refuses the attempt", async () => {
+    const error = Object.assign(authError("CredentialsSignin"), { code: "rate_limited" });
+    vi.mocked(signIn).mockRejectedValue(error);
 
-      expect(await signInWithCredentials(null, form(credentials))).toMatchObject({
-        success: false,
-        rateLimited: true,
-        error: expect.stringContaining("Too many attempts"),
-      });
-      expect(checkActionRateLimit).toHaveBeenCalledWith("login", "brad@example.com");
-      expect(signIn).not.toHaveBeenCalled();
-    });
-
-    it("keeps the count after a wrong password", async () => {
-      vi.mocked(signIn).mockRejectedValue(authError("CredentialsSignin"));
-
-      await signInWithCredentials(null, form(credentials));
-
-      expect(resetActionRateLimit).not.toHaveBeenCalled();
-    });
-
-    it("clears the count after a successful sign-in", async () => {
-      vi.mocked(signIn).mockRejectedValue(new Error("NEXT_REDIRECT"));
-
-      await expect(signInWithCredentials(null, form(credentials))).rejects.toThrow();
-
-      expect(resetActionRateLimit).toHaveBeenCalledWith("login", "brad@example.com");
-    });
-
-    it("clears the count when the password was right but the email is not verified", async () => {
-      const error = Object.assign(authError("CredentialsSignin"), { code: "email_not_verified" });
-      vi.mocked(signIn).mockRejectedValue(error);
-
-      await signInWithCredentials(null, form(credentials));
-
-      expect(resetActionRateLimit).toHaveBeenCalledWith("login", "brad@example.com");
+    expect(await signInWithCredentials(null, form(credentials))).toMatchObject({
+      success: false,
+      rateLimited: true,
+      error: expect.stringContaining("Too many attempts"),
     });
   });
 });
