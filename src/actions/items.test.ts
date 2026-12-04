@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createItem, deleteItem, fetchLinkMetadata, suggestItemDetails, updateItem } from "@/actions/items";
+import { createFileItem, createItem, deleteItem, fetchLinkMetadata, suggestItemDetails, updateItem } from "@/actions/items";
 import { auth } from "@/auth";
 import { suggestWithAi } from "@/lib/ai/suggest";
 import { addDraftCall, findDraft, getAiQuota, startDraft } from "@/lib/db/ai-drafts";
 import { fetchPageMetadata } from "@/lib/link-metadata";
 import { checkActionRateLimit, rateLimitMessage } from "@/lib/rate-limit";
+import { deleteAsset, getAsset, isCloudinaryConfigured } from "@/lib/cloudinary";
 import {
   createItem as createItemInDb,
   deleteItem as deleteItemInDb,
+  getItemFile,
+  isFilePublicIdUsed,
   updateItem as updateItemInDb,
 } from "@/lib/db/items";
 
@@ -22,13 +25,26 @@ vi.mock("@/lib/db/ai-drafts", () => ({
   startDraft: vi.fn(),
 }));
 vi.mock("@/lib/rate-limit", () => ({ checkActionRateLimit: vi.fn(), rateLimitMessage: vi.fn() }));
-vi.mock("@/lib/db/items", () => ({ createItem: vi.fn(), updateItem: vi.fn(), deleteItem: vi.fn() }));
+vi.mock("@/lib/db/items", () => ({
+  createItem: vi.fn(),
+  updateItem: vi.fn(),
+  deleteItem: vi.fn(),
+  getItemFile: vi.fn(),
+  isFilePublicIdUsed: vi.fn(),
+}));
+vi.mock("@/lib/cloudinary", async () => {
+  // The pure helpers stay real; only the calls that reach Cloudinary are replaced.
+  const actual = await vi.importActual<typeof import("@/lib/cloudinary")>("@/lib/cloudinary");
+  return { ...actual, deleteAsset: vi.fn(), getAsset: vi.fn(), isCloudinaryConfigured: vi.fn() };
+});
 
 const payload = { title: " Hook ", description: "d", content: "c", url: null, language: "ts", tags: ["a"] };
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.mocked(getItemFile).mockResolvedValue(null);
+  vi.mocked(isCloudinaryConfigured).mockReturnValue(true);
 });
 
 describe("updateItem", () => {
@@ -352,5 +368,124 @@ describe("suggestItemDetails", () => {
     vi.mocked(getAiQuota).mockRejectedValue(new Error("db down"));
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await suggestItemDetails({ text: "const a = 1;" })).toMatchObject({ success: false, reason: "failed" });
+  });
+});
+
+describe("deleteItem with a stored file", () => {
+  const file = { publicId: "devstash/files/u1/abc.pdf", resourceType: "raw" as const, format: "pdf", mimeType: null, fileName: "a.pdf" };
+
+  it("deletes the asset named by the database row, then the item", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(getItemFile).mockResolvedValue(file);
+    vi.mocked(deleteItemInDb).mockResolvedValue(true);
+
+    expect(await deleteItem("i1")).toEqual({ success: true });
+    expect(getItemFile).toHaveBeenCalledWith("u1", "i1");
+    expect(deleteAsset).toHaveBeenCalledWith("devstash/files/u1/abc.pdf", "raw");
+    expect(deleteItemInDb).toHaveBeenCalledWith("u1", "i1");
+  });
+
+  it("keeps the item when the asset cannot be deleted", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(getItemFile).mockResolvedValue(file);
+    vi.mocked(deleteAsset).mockRejectedValue(new Error("cloudinary down"));
+
+    expect((await deleteItem("i1")).success).toBe(false);
+    expect(deleteItemInDb).not.toHaveBeenCalled();
+  });
+
+  it("does not touch Cloudinary for an item the user does not own", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u2" } } as never);
+    vi.mocked(deleteItemInDb).mockResolvedValue(false);
+
+    expect(await deleteItem("i1")).toEqual({ success: false, error: "Item not found." });
+    expect(deleteAsset).not.toHaveBeenCalled();
+  });
+});
+
+describe("createFileItem", () => {
+  const input = { kind: "file" as const, publicId: "devstash/files/u1/abc.pdf", title: " Spec ", description: "", tags: ["a"] };
+  const asset = {
+    publicId: input.publicId,
+    secureUrl: "https://res.cloudinary.com/x/raw/authenticated/abc.pdf",
+    resourceType: "raw" as const,
+    bytes: 1234,
+    format: "pdf",
+    originalFilename: "Spec.pdf",
+  };
+
+  beforeEach(() => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
+    vi.mocked(getAsset).mockResolvedValue(asset);
+    vi.mocked(isFilePublicIdUsed).mockResolvedValue(false);
+  });
+
+  it("refuses when signed out", async () => {
+    vi.mocked(auth).mockResolvedValue(null as never);
+    expect((await createFileItem(input)).success).toBe(false);
+    expect(getAsset).not.toHaveBeenCalled();
+  });
+
+  it("refuses a public ID outside the user's own folder", async () => {
+    const result = await createFileItem({ ...input, publicId: "devstash/files/other-user/abc.pdf" });
+    expect(result).toMatchObject({ success: false, error: "That upload was not found." });
+    expect(getAsset).not.toHaveBeenCalled();
+    expect(createItemInDb).not.toHaveBeenCalled();
+  });
+
+  it("refuses an image ID sent as a file", async () => {
+    const result = await createFileItem({ ...input, publicId: "devstash/images/u1/abc" });
+    expect(result.success).toBe(false);
+    expect(createItemInDb).not.toHaveBeenCalled();
+  });
+
+  it("refuses an upload that is already attached to an item", async () => {
+    vi.mocked(isFilePublicIdUsed).mockResolvedValue(true);
+    expect(await createFileItem(input)).toMatchObject({ success: false, error: "That upload is already in use." });
+    expect(createItemInDb).not.toHaveBeenCalled();
+    expect(deleteAsset).not.toHaveBeenCalled();
+  });
+
+  it("stores the metadata Cloudinary reported, not client values", async () => {
+    const item = { id: "i1" } as never;
+    vi.mocked(createItemInDb).mockResolvedValue(item);
+
+    expect(await createFileItem(input)).toEqual({ success: true, data: item });
+    expect(createItemInDb).toHaveBeenCalledWith(
+      "u1",
+      expect.objectContaining({
+        slug: "files",
+        contentType: "FILE",
+        title: "Spec",
+        file: expect.objectContaining({
+          publicId: input.publicId,
+          resourceType: "raw",
+          format: "pdf",
+          mimeType: "application/pdf",
+          fileName: "Spec.pdf",
+          fileSize: 1234,
+        }),
+      }),
+    );
+  });
+
+  it("removes the stored file when saving the item fails", async () => {
+    vi.mocked(createItemInDb).mockRejectedValue(new Error("db down"));
+
+    expect(await createFileItem(input)).toMatchObject({ success: false });
+    expect(deleteAsset).toHaveBeenCalledWith(input.publicId, "raw");
+  });
+
+  it("keeps a file that another item turned out to own", async () => {
+    vi.mocked(createItemInDb).mockRejectedValue(new Error("unique"));
+    vi.mocked(isFilePublicIdUsed).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+    expect((await createFileItem(input)).success).toBe(false);
+    expect(deleteAsset).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing upload", async () => {
+    vi.mocked(getAsset).mockResolvedValue(null);
+    expect(await createFileItem(input)).toMatchObject({ success: false, error: "That upload was not found." });
   });
 });

@@ -1,20 +1,59 @@
-# Current Feature
-
-<!-- feature name and short description -->
+# Current Feature: File Upload with Cloudinary
 
 ## Status
 
-<!-- Not started | In Progress | Completed -->
-
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Goals and Requirements -->
+- Configure Cloudinary via `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` using the official Node.js SDK; reusable utility in `lib/cloudinary.ts` (server-only, secret never exposed to client)
+- Server-side upload API route: authenticated, rate limited, validates size, extension, MIME type and actual file content; never trusts client filename/MIME/public ID
+- Images (`image` resource type, max 5 MB: png, jpg, jpeg, gif, webp, svg) and files (`raw` resource type, max 10 MB: pdf, txt, md, json, yaml, yml, xml, csv, toml, ini)
+- Uploads organized under `devstash/` folders with unique public IDs
+- Store `public_id`, `secure_url`, `resource_type`, `format`, file size, original filename in PostgreSQL via Prisma (extend schema only if the item model can't hold it); all DB functions in `lib/db/items.ts`
+- Reusable `FileUpload` component: drag-and-drop, file picker, type/size validation, progress indicator, error handling, image preview, name/format/size display, remove before saving
+- Create item modal uses `FileUpload` for file/image types
+- Delete Cloudinary asset (using `public_id` + `resource_type` from DB) when an item is deleted; verify ownership; handle partial failures without inconsistent records; never delete another item's/user's files
+- Download proxy API route for file types: authenticate, verify ownership, resolve asset from DB metadata, support raw resource type, return proper content headers and filename; accepts no arbitrary URLs or public IDs
+- `ItemDrawer`: image previews, file info for general files, download button for file types, graceful handling of missing/unavailable files
+- Users can only access and delete files they own; graceful handling of upload, DB and cleanup failures
+- Existing item CRUD remains unaffected; no unnecessary dependencies
 
 ## Notes
 
-<!-- Any extra notes -->
+### File Constraints
+
+| Type | Max Size | Extensions |
+|---|---|---|
+| Images | 5 MB | `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg` |
+| Files | 10 MB | `.pdf`, `.txt`, `.md`, `.json`, `.yaml`, `.yml`, `.xml`, `.csv`, `.toml`, `.ini` |
+
+### MIME Types
+
+- Images: `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `image/svg+xml`
+- Files: `application/pdf`, `text/plain` (also for `.ini`), `text/markdown`, `application/json`, `application/x-yaml`, `text/yaml`, `application/xml`, `text/xml`, `text/csv`, `application/toml`
+
+### Environment
+
+```env
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+```
+
+### Security
+
+- Authenticate before accepting uploads; apply rate limits
+- Use authenticated/signed delivery for private files where required
+- Do not expose Cloudinary credentials or private asset info to the client
+- SVG uploads need care (script content); validate actual file content where practical
+
+### Implementation Guidelines
+
+- Follow existing project architecture and conventions; reuse existing auth, validation, DB utilities
+- Keep Cloudinary logic separate from UI and DB logic; avoid duplicating upload/deletion logic
+- TypeScript types for upload responses and file metadata
+- Reuse the existing Prisma schema; keep DB operations in `lib/db/items.ts`
 
 ## History
 

@@ -6,17 +6,24 @@ import { auth } from "@/auth";
 import { suggestWithAi } from "@/lib/ai/suggest";
 import { canStartDraft, draftState } from "@/lib/ai-credits";
 import { addDraftCall, findDraft, getAiQuota, startDraft } from "@/lib/db/ai-drafts";
+import { deleteAsset, getAsset, isCloudinaryConfigured, kindOfPublicId } from "@/lib/cloudinary";
 import {
   createItem as createItemInDb,
   deleteItem as deleteItemInDb,
+  getItemFile,
+  isFilePublicIdUsed,
   updateItem as updateItemInDb,
 } from "@/lib/db/items";
+import { UPLOAD_KINDS } from "@/lib/file-types";
 import { getFieldErrors } from "@/lib/form-errors";
 import { normalizeUrl, type AiSuggestion, type LinkMetadata } from "@/lib/item-guess";
 import { fetchPageMetadata } from "@/lib/link-metadata";
 import { checkActionRateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import {
+  createFileItemSchema,
   createItemSchema,
+  UPLOAD_ITEM_TYPES,
+  type CreateFileItemInput,
   ITEM_LIMITS,
   NEW_ITEM_TYPES,
   updateItemSchema,
@@ -56,6 +63,81 @@ export async function createItem(data: CreateItemInput, draftId?: string): Promi
     return { success: true, data: item };
   } catch (error) {
     console.error("Creating the item failed:", error);
+    return { success: false, error: "Something went wrong. Please try again." };
+  }
+}
+
+/** Removes an upload that no item uses; best effort, because the item is not saved either way. */
+async function discardUnusedUpload(publicId: string, resourceType: "image" | "raw") {
+  try {
+    if (!(await isFilePublicIdUsed(publicId))) await deleteAsset(publicId, resourceType);
+  } catch (error) {
+    console.error("Cleaning up an unused upload failed:", error);
+  }
+}
+
+/**
+ * Creates a file or image item from an upload made through `/api/upload`. The public ID must be in
+ * the user's own folder and exist in Cloudinary; its size, format and original name are read back
+ * from Cloudinary, not from the client. If saving fails, the stored file is removed again.
+ */
+export async function createFileItem(data: CreateFileItemInput): Promise<UpdateItemResult> {
+  const userId = (await auth())?.user?.id;
+  if (!userId) return { success: false, error: "Your session has expired. Sign in again." };
+
+  const parsed = createFileItemSchema.safeParse(data);
+  if (!parsed.success) {
+    const fieldErrors = getFieldErrors(parsed.error);
+    return { success: false, error: Object.values(fieldErrors)[0] ?? "Invalid item.", fieldErrors };
+  }
+  const { kind, publicId, ...fields } = parsed.data;
+
+  if (kindOfPublicId(userId, publicId) !== kind) return { success: false, error: "That upload was not found." };
+  if (!isCloudinaryConfigured()) return { success: false, error: "File uploads are not available right now." };
+  const resourceType = UPLOAD_KINDS[kind].resourceType;
+
+  try {
+    const asset = await getAsset(publicId, resourceType);
+    if (!asset || !asset.format) return { success: false, error: "That upload was not found." };
+    if (await isFilePublicIdUsed(publicId)) return { success: false, error: "That upload is already in use." };
+
+    const extension = asset.format === "jpeg" ? "jpg" : asset.format;
+    const mimeType = UPLOAD_KINDS[kind].extensions[extension] ?? UPLOAD_KINDS[kind].extensions[asset.format];
+    if (!mimeType) return { success: false, error: "That file type is not allowed." };
+
+    const slug = UPLOAD_ITEM_TYPES.find((type) => type.value === kind)!.slug;
+    let item;
+    try {
+      item = await createItemInDb(userId, {
+        slug,
+        contentType: "FILE",
+        title: fields.title,
+        description: fields.description,
+        content: null,
+        url: null,
+        language: null,
+        tags: fields.tags,
+        file: {
+          publicId: asset.publicId,
+          url: asset.secureUrl,
+          resourceType,
+          format: asset.format,
+          mimeType,
+          fileName: asset.originalFilename ?? `file.${asset.format}`,
+          fileSize: asset.bytes,
+        },
+      });
+    } catch (error) {
+      await discardUnusedUpload(publicId, resourceType);
+      throw error;
+    }
+    if (!item) {
+      await discardUnusedUpload(publicId, resourceType);
+      return { success: false, error: "That item type is not available." };
+    }
+    return { success: true, data: item };
+  } catch (error) {
+    console.error("Creating the file item failed:", error);
     return { success: false, error: "Something went wrong. Please try again." };
   }
 }
@@ -174,6 +256,16 @@ export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
   if (!userId) return { success: false, error: "Your session has expired. Sign in again." };
 
   try {
+    // The stored file is found from the item's own row, and only if the item is this user's. It is
+    // deleted first: if that fails the item stays and the user can retry, and if the item delete
+    // then fails the item is left with a file that is gone, which the drawer shows as unavailable
+    // and a retry cleans up (a missing asset counts as deleted).
+    const file = await getItemFile(userId, itemId);
+    if (file) {
+      if (!isCloudinaryConfigured()) return { success: false, error: "Files are not available right now." };
+      await deleteAsset(file.publicId, file.resourceType);
+    }
+
     const deleted = await deleteItemInDb(userId, itemId);
     if (!deleted) return { success: false, error: "Item not found." };
     return { success: true };

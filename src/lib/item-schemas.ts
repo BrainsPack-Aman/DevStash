@@ -125,3 +125,24 @@ export const createItemSchema = z
 
 export type CreateItemInput = z.input<typeof createItemSchema>;
 export type CreateItemData = z.output<typeof createItemSchema>;
+
+/** The two item types that hold an uploaded file, with the system item type each is stored under. */
+export const UPLOAD_ITEM_TYPES = [
+  { value: "file", label: "File", slug: "files" },
+  { value: "image", label: "Image", slug: "images" },
+] as const;
+
+/**
+ * A file or image item. `publicId` names an upload the user already made through `/api/upload`;
+ * the server re-checks that it is theirs and reads everything else (size, format, name) from
+ * Cloudinary, so nothing but the title, description and tags is taken from the client.
+ */
+export const createFileItemSchema = z.object({
+  kind: z.enum(["file", "image"]),
+  publicId: z.string().min(1, "Upload a file first.").max(300),
+  title: titleField,
+  description: optionalText("Description", ITEM_LIMITS.description),
+  tags: tagsField,
+});
+
+export type CreateFileItemInput = z.input<typeof createFileItemSchema>;
