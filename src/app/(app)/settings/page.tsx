@@ -9,7 +9,7 @@ import SetPasswordForm from "@/components/profile/SetPasswordForm";
 import { SESSION_ENDED_PATH } from "@/lib/auth-routes";
 import { getProfile } from "@/lib/db/profile";
 
-export const metadata = { title: "Settings · DevStash" };
+export const metadata = { title: "Settings Â· DevStash" };
 
 export default async function SettingsPage() {
   await connection();
