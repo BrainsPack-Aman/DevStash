@@ -20,9 +20,10 @@ interface MarkdownEditorProps {
 }
 
 export default function MarkdownEditor({ value, readOnly = false, onChange, id }: MarkdownEditorProps) {
-  const [tab, setTab] = useState<Tab>("write");
+  // Viewing opens on Preview; editing opens on Write. Both can switch.
+  const [tab, setTab] = useState<Tab>(readOnly ? "preview" : "write");
   const [copied, setCopied] = useState(false);
-  const active: Tab = readOnly ? "preview" : tab;
+  const active: Tab = tab;
   const lines = value.split("\n").length;
   const writeHeight = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, lines * 20 + 24));
 
@@ -40,19 +41,18 @@ export default function MarkdownEditor({ value, readOnly = false, onChange, id }
     <div className="overflow-hidden rounded-md border border-white/10 bg-[#1e1e1e] text-white">
       <div className="flex items-center justify-between bg-[#2d2d2d] px-3 py-1">
         <div className="flex items-center gap-1" role="tablist" aria-label="Markdown view">
-          {(readOnly ? (["preview"] as const) : (["write", "preview"] as const)).map((name) => (
+          {(["write", "preview"] as const).map((name) => (
             <button
               key={name}
               type="button"
               role="tab"
               aria-selected={active === name}
               onClick={() => setTab(name)}
-              disabled={readOnly}
               className={`rounded px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
                 active === name ? "bg-white/10 text-white" : "text-white/50 hover:text-white/80"
-              } ${readOnly ? "cursor-default" : ""}`}
+              }`}
             >
-              {name}
+              {name === "write" && readOnly ? "Markdown" : name}
             </button>
           ))}
         </div>
@@ -74,6 +74,7 @@ export default function MarkdownEditor({ value, readOnly = false, onChange, id }
           id={id}
           value={value}
           onChange={(e) => onChange?.(e.target.value)}
+          readOnly={readOnly}
           spellCheck={false}
           placeholder="Write markdown…"
           style={{ height: writeHeight }}
