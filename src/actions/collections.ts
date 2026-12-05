@@ -1,10 +1,16 @@
 "use server";
 
 import { auth } from "@/auth";
-import { collectionItemIdsSchema, updateCollectionSchema, type UpdateCollectionInput } from "@/lib/collection-schemas";
+import {
+  collectionItemIdsSchema,
+  DUPLICATE_NAME_MESSAGE,
+  updateCollectionSchema,
+  type UpdateCollectionInput,
+} from "@/lib/collection-schemas";
 import {
   addItemsToCollection as addItemsToCollectionInDb,
   deleteCollection as deleteCollectionInDb,
+  isCollectionNameTaken,
   listItemOptions,
   removeItemFromCollection as removeItemFromCollectionInDb,
   setCollectionFavorite as setCollectionFavoriteInDb,
@@ -32,6 +38,9 @@ export async function updateCollection(id: string, data: UpdateCollectionInput):
   }
 
   try {
+    if (await isCollectionNameTaken(userId, parsed.data.name, id)) {
+      return { success: false, error: DUPLICATE_NAME_MESSAGE, fieldErrors: { name: DUPLICATE_NAME_MESSAGE } };
+    }
     const collection = await updateCollectionInDb(userId, id, parsed.data);
     if (!collection) return { success: false, error: "Collection not found." };
     return { success: true, data: collection };

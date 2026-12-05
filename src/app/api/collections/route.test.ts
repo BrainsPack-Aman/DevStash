@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { auth } from "@/auth";
-import { createCollection } from "@/lib/db/collections";
+import { createCollection, isCollectionNameTaken } from "@/lib/db/collections";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 import { POST } from "./route";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
-vi.mock("@/lib/db/collections", () => ({ createCollection: vi.fn() }));
+vi.mock("@/lib/db/collections", () => ({ createCollection: vi.fn(), isCollectionNameTaken: vi.fn() }));
 vi.mock("@/lib/rate-limit", async () => {
   const actual = await vi.importActual<typeof import("@/lib/rate-limit")>("@/lib/rate-limit");
   return { ...actual, checkRateLimit: vi.fn() };
@@ -57,6 +57,18 @@ describe("POST /api/collections", () => {
     expect(response.status).toBe(201);
     expect(createCollection).toHaveBeenCalledWith("u1", { name: "A", description: "d", itemIds: [] });
     expect(await response.json()).toEqual({ success: true, data: created });
+  });
+
+  it("answers 409 and does not create when the user already has that name", async () => {
+    vi.mocked(isCollectionNameTaken).mockResolvedValue(true);
+    const response = await call({ name: " React " });
+    expect(response.status).toBe(409);
+    expect(isCollectionNameTaken).toHaveBeenCalledWith("u1", "React");
+    expect(createCollection).not.toHaveBeenCalled();
+    expect(await response.json()).toMatchObject({
+      success: false,
+      fieldErrors: { name: "You already have a collection with this name." },
+    });
   });
 
   it("passes the chosen item ids on, without duplicates", async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, Pencil, Pin, Star } from "lucide-react";
 
@@ -11,9 +11,13 @@ import MarkdownEditor from "@/components/dashboard/MarkdownEditor";
 import ItemEditForm from "@/components/dashboard/ItemEditForm";
 import ItemTypeIcon from "@/components/dashboard/ItemTypeIcon";
 import { useFavoriteToggle } from "@/components/dashboard/useFavoriteToggle";
-import { setItemFavorite } from "@/actions/items";
+import { toast } from "sonner";
+
+import { setItemFavorite, setItemPinned } from "@/actions/items";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { safeAction } from "@/lib/safe-action";
+import { ITEM_TOASTER_ID } from "@/lib/toaster";
 import { formatLongDate } from "@/lib/format";
 import { itemTintStyle } from "@/lib/item-type-colors";
 import type { ItemDetail } from "@/types/dashboard";
@@ -97,6 +101,14 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
     );
   }
 
+  function handlePinSaved(id: string, isPinned: boolean) {
+    setState((current) =>
+      current.status === "ready" && current.item.id === id
+        ? { status: "ready", item: { ...current.item, isPinned } }
+        : current,
+    );
+  }
+
   function handleDeleted(id: string) {
     setDeletedIds((previous) => new Set(previous).add(id));
     setOpen(false);
@@ -120,6 +132,7 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
             onSaved={handleSaved}
             onDeleted={handleDeleted}
             onFavoriteSaved={handleFavoriteSaved}
+            onPinSaved={handlePinSaved}
           />
         </SheetContent>
       </Sheet>
@@ -132,11 +145,13 @@ function DrawerBody({
   onSaved,
   onDeleted,
   onFavoriteSaved,
+  onPinSaved,
 }: {
   state: DrawerState;
   onSaved: (item: ItemDetail) => void;
   onDeleted: (id: string) => void;
   onFavoriteSaved: (id: string, isFavorite: boolean) => void;
+  onPinSaved: (id: string, isPinned: boolean) => void;
 }) {
   // Keyed by id so edit mode never carries over to another item.
   if (state.status === "ready") {
@@ -147,6 +162,7 @@ function DrawerBody({
         onSaved={onSaved}
         onDeleted={onDeleted}
         onFavoriteSaved={onFavoriteSaved}
+        onPinSaved={onPinSaved}
       />
     );
   }
@@ -186,12 +202,35 @@ function ItemDetails({
   onSaved,
   onDeleted,
   onFavoriteSaved,
+  onPinSaved,
 }: {
   item: ItemDetail;
   onSaved: (item: ItemDetail) => void;
   onDeleted: (id: string) => void;
   onFavoriteSaved: (id: string, isFavorite: boolean) => void;
+  onPinSaved: (id: string, isPinned: boolean) => void;
 }) {
+  const router = useRouter();
+  const [optimisticPinned, setOptimisticPinned] = useOptimistic(item.isPinned);
+  const [pinPending, startPinTransition] = useTransition();
+
+  function togglePin() {
+    if (pinPending) return;
+    const wanted = !optimisticPinned;
+    startPinTransition(async () => {
+      setOptimisticPinned(wanted);
+      const result = await safeAction(() => setItemPinned(item.id, wanted));
+      if (!result.success) {
+        toast.error(result.error, { toasterId: ITEM_TOASTER_ID });
+        return;
+      }
+      toast.success(wanted ? "Item pinned." : "Item unpinned.", { toasterId: ITEM_TOASTER_ID });
+      onPinSaved(item.id, result.data.isPinned);
+      // The dashboard's pinned section and the cards' pin marks follow.
+      router.refresh();
+    });
+  }
+
   const favorite = useFavoriteToggle({
     isFavorite: item.isFavorite,
     save: (wanted) => setItemFavorite(item.id, wanted),
@@ -245,8 +284,8 @@ function ItemDetails({
           <Star className={favorite.isFavorite ? "size-4 fill-favorite text-favorite" : "size-4"} />
           Favorite
         </Button>
-        <Button variant="ghost" size="sm" aria-pressed={item.isPinned}>
-          <Pin className={item.isPinned ? "size-4 fill-current" : "size-4"} />
+        <Button variant="ghost" size="sm" aria-pressed={optimisticPinned} onClick={togglePin}>
+          <Pin className={optimisticPinned ? "size-4 fill-current" : "size-4"} />
           Pin
         </Button>
         <Button variant="ghost" size="sm" onClick={copy} disabled={!copyValue}>
@@ -306,7 +345,7 @@ function ItemDetails({
           <Section title="Tags">
             <ul className="flex flex-wrap gap-1.5">
               {item.tags.map((tag) => (
-                <li key={tag} className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                <li key={tag} className="max-w-full break-all rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                   #{tag}
                 </li>
               ))}

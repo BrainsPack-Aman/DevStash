@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
-import { createCollectionSchema } from "@/lib/collection-schemas";
-import { createCollection } from "@/lib/db/collections";
+import { createCollectionSchema, DUPLICATE_NAME_MESSAGE } from "@/lib/collection-schemas";
+import { createCollection, isCollectionNameTaken } from "@/lib/db/collections";
 import { getFieldErrors } from "@/lib/form-errors";
 import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 import type { CreateCollectionResponse } from "@/types/dashboard";
@@ -36,6 +36,12 @@ export async function POST(request: Request) {
   }
 
   try {
+    if (await isCollectionNameTaken(userId, parsed.data.name)) {
+      return fail(
+        { success: false, error: DUPLICATE_NAME_MESSAGE, fieldErrors: { name: DUPLICATE_NAME_MESSAGE } },
+        409,
+      );
+    }
     const collection = await createCollection(userId, parsed.data);
     return NextResponse.json<CreateCollectionResponse>({ success: true, data: collection }, { status: 201 });
   } catch (error) {

@@ -103,6 +103,15 @@ export function getFavoriteCollections(userId: string): Promise<DashboardCollect
   return findCollections(userId, undefined, { isFavorite: true });
 }
 
+/** Maximum length of a search query; longer text is cut. */
+export const SEARCH_QUERY_MAX = 100;
+
+/** The user's collections whose name or description contains `query` (plain text, not a pattern). */
+export function searchCollections(userId: string, query: string): Promise<DashboardCollection[]> {
+  const contains = { contains: query.slice(0, SEARCH_QUERY_MAX), mode: "insensitive" as const };
+  return findCollections(userId, ITEM_OPTIONS_LIMIT, { OR: [{ name: contains }, { description: contains }] });
+}
+
 /** One of the user's collections, or null when it does not exist or belongs to someone else. */
 export async function getCollectionById(userId: string, id: string): Promise<DashboardCollection | null> {
   const [collection] = await findCollections(userId, 1, { id });
@@ -133,6 +142,18 @@ async function ownedItemIds(
 }
 
 /** Creates a collection owned by the user, holding the given items of theirs (none by default). */
+/**
+ * True when the user already has a collection with this name (ignoring upper and lower case).
+ * `exceptId` leaves one collection out, so renaming a collection to its own name is allowed.
+ */
+export async function isCollectionNameTaken(userId: string, name: string, exceptId?: string): Promise<boolean> {
+  const found = await prisma.collection.findFirst({
+    where: { userId, name: { equals: name.trim(), mode: "insensitive" }, ...(exceptId && { id: { not: exceptId } }) },
+    select: { id: true },
+  });
+  return found !== null;
+}
+
 export async function createCollection(
   userId: string,
   input: { name: string; description: string | null; itemIds?: string[] },

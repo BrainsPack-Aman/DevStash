@@ -9,6 +9,7 @@ export const REGISTER_PATH = "/register";
 export const PROFILE_PATH = "/profile";
 export const SETTINGS_PATH = "/settings";
 export const FAVORITES_PATH = "/favorites";
+export const SEARCH_PATH = "/search";
 export const DASHBOARD_PATH = "/dashboard";
 // The page about verifying an email, and the address the emailed link opens.
 export const VERIFY_EMAIL_PATH = "/verify-email";

@@ -18,6 +18,7 @@ import {
   addItemsToCollection,
   createCollection,
   getFavoriteCollections,
+  isCollectionNameTaken,
   listItemOptions,
   removeItemFromCollection,
   setCollectionFavorite,
@@ -183,5 +184,24 @@ describe("setCollectionFavorite", () => {
   it("returns false when nothing matched (missing or someone else's collection)", async () => {
     prisma.collection.updateMany.mockResolvedValue({ count: 0 });
     expect(await setCollectionFavorite("u2", "c1", false)).toBe(false);
+  });
+});
+
+describe("isCollectionNameTaken", () => {
+  it("looks for the name of this user only, ignoring case", async () => {
+    prisma.collection.findFirst.mockResolvedValue({ id: "c1" });
+    expect(await isCollectionNameTaken("u1", " react ")).toBe(true);
+    expect(prisma.collection.findFirst).toHaveBeenCalledWith({
+      where: { userId: "u1", name: { equals: "react", mode: "insensitive" } },
+      select: { id: true },
+    });
+  });
+
+  it("leaves out the collection being renamed", async () => {
+    prisma.collection.findFirst.mockResolvedValue(null);
+    expect(await isCollectionNameTaken("u1", "React", "c1")).toBe(false);
+    expect(prisma.collection.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ id: { not: "c1" } }) }),
+    );
   });
 });

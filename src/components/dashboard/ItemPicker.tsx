@@ -44,8 +44,8 @@ export default function ItemPicker({ options, selected, onChange, emptyText, dis
       />
       <ul className="max-h-60 divide-y overflow-y-auto rounded-md border">
         {visible.map((option) => (
-          <li key={option.id}>
-            <label className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted/60">
+          <li key={option.id} className="min-w-0">
+            <label className="flex min-w-0 cursor-pointer items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted/60">
               <input
                 type="checkbox"
                 checked={selected.has(option.id)}
