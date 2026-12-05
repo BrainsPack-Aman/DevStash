@@ -13,6 +13,7 @@ import {
   getItemFile,
   isFilePublicIdUsed,
   setItemFavorite as setItemFavoriteInDb,
+  setItemPinned as setItemPinnedInDb,
   updateItem as updateItemInDb,
 } from "@/lib/db/items";
 import { UPLOAD_KINDS } from "@/lib/file-types";
@@ -319,6 +320,31 @@ export async function setItemFavorite(itemId: string, favorite: boolean): Promis
     return { success: true, data: { isFavorite: parsed.data.favorite } };
   } catch (error) {
     console.error("Changing the item favorite failed:", error);
+    return { success: false, error: "Something went wrong. Please try again." };
+  }
+}
+
+export type SetPinnedResult =
+  | { success: true; data: { isPinned: boolean } }
+  | { success: false; error: string };
+
+const pinnedInputSchema = z.object({ id: z.string().min(1).max(60), pinned: z.boolean() });
+
+/** Pins or unpins the user's item. Sets a value, so a repeated request changes nothing. */
+export async function setItemPinned(itemId: string, pinned: boolean): Promise<SetPinnedResult> {
+  // The owner always comes from the session, never from the caller.
+  const userId = (await auth())?.user?.id;
+  if (!userId) return { success: false, error: "Your session has expired. Sign in again." };
+
+  const parsed = pinnedInputSchema.safeParse({ id: itemId, pinned });
+  if (!parsed.success) return { success: false, error: "Item not found." };
+
+  try {
+    const updated = await setItemPinnedInDb(userId, parsed.data.id, parsed.data.pinned);
+    if (!updated) return { success: false, error: "Item not found." };
+    return { success: true, data: { isPinned: parsed.data.pinned } };
+  } catch (error) {
+    console.error("Changing the item pin failed:", error);
     return { success: false, error: "Something went wrong. Please try again." };
   }
 }

@@ -16,11 +16,13 @@ import {
   removeItemFromCollection as removeItemFromCollectionInDb,
   setCollectionFavorite as setCollectionFavoriteInDb,
   updateCollection as updateCollectionInDb,
+  isCollectionNameTaken,
 } from "@/lib/db/collections";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/db/collections", () => ({
   updateCollection: vi.fn(),
+  isCollectionNameTaken: vi.fn(),
   deleteCollection: vi.fn(),
   addItemsToCollection: vi.fn(),
   removeItemFromCollection: vi.fn(),
@@ -57,6 +59,15 @@ describe("updateCollection", () => {
     const result = await updateCollection("c1", { name: " New ", description: " " });
     expect(result.success).toBe(true);
     expect(updateCollectionInDb).toHaveBeenCalledWith("u1", "c1", { name: "New", description: null });
+  });
+
+  it("refuses a name another collection of the user already has", async () => {
+    signedIn();
+    vi.mocked(isCollectionNameTaken).mockResolvedValue(true);
+    const result = await updateCollection("c1", { name: "React", description: "" });
+    expect(result).toMatchObject({ success: false, fieldErrors: { name: "You already have a collection with this name." } });
+    expect(isCollectionNameTaken).toHaveBeenCalledWith("u1", "React", "c1");
+    expect(updateCollectionInDb).not.toHaveBeenCalled();
   });
 
   it("reports a collection that is not the user's as not found", async () => {

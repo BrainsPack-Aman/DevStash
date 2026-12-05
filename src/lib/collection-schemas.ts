@@ -18,6 +18,9 @@ const collectionFields = {
     .transform((value) => value?.trim() || null),
 };
 
+/** Shown under the name field when the user already has a collection with that name. */
+export const DUPLICATE_NAME_MESSAGE = "You already have a collection with this name.";
+
 /** Most items one request may put in a collection. */
 export const MAX_COLLECTION_ITEM_IDS = 500;
 

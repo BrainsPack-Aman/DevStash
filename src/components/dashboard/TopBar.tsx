@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FolderPlus, Menu, Plus, Search, Star } from "lucide-react";
 
 import Logo from "@/components/dashboard/Logo";
@@ -10,7 +11,7 @@ import NewItemDialog from "@/components/dashboard/NewItemDialog";
 import ThemeSelector from "@/components/dashboard/ThemeSelector";
 import ThemeToggle from "@/components/dashboard/ThemeToggle";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { FAVORITES_PATH } from "@/lib/auth-routes";
+import { FAVORITES_PATH, SEARCH_PATH } from "@/lib/auth-routes";
 import { Input } from "@/components/ui/input";
 
 interface TopBarProps {
@@ -18,11 +19,38 @@ interface TopBarProps {
 }
 
 function SearchField({ className = "" }: { className?: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  // The box shows the search being viewed, and is empty on every other page.
+  const urlQuery = pathname === SEARCH_PATH ? (searchParams.get("q") ?? "") : "";
+  const [value, setValue] = useState(urlQuery);
+  const [syncedQuery, setSyncedQuery] = useState(urlQuery);
+  if (syncedQuery !== urlQuery) {
+    setSyncedQuery(urlQuery);
+    setValue(urlQuery);
+  }
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const query = value.trim();
+    if (query) router.push(`${SEARCH_PATH}?q=${encodeURIComponent(query)}`);
+  }
+
   return (
-    <div className={`relative ${className}`}>
+    <form role="search" onSubmit={submit} className={`relative ${className}`}>
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input type="search" placeholder="Search anything..." className="h-9 pl-9" />
-    </div>
+      <Input
+        type="search"
+        name="q"
+        aria-label="Search"
+        placeholder="Search anything..."
+        maxLength={100}
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        className="h-9 pl-9"
+      />
+    </form>
   );
 }
 

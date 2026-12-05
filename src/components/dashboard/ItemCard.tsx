@@ -156,9 +156,13 @@ export default function ItemCard({ item, index = 0, animate = false }: ItemCardP
       {(item.tags.length > 0 || copyValue || isFile) && (
         <div className="mt-auto flex items-end justify-between gap-2">
           {item.tags.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5">
+            <ul className="flex min-w-0 flex-wrap gap-1.5">
               {item.tags.map((tag) => (
-                <li key={tag} className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                <li
+                  key={tag}
+                  title={`#${tag}`}
+                  className="max-w-full truncate rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
+                >
                   #{tag}
                 </li>
               ))}

@@ -72,6 +72,29 @@ export async function getRecentItems(userId: string, limit = RECENT_ITEMS_LIMIT)
   return (await findItems(userId, {}, limit)).map((row) => toDashboardItem(row, true));
 }
 
+/**
+ * The user's items whose title, description, content, URL or a tag contains `query` (at most
+ * `ITEM_LIST_LIMIT`, newest first). `contains` matches the text literally, so characters such as
+ * `[`, `(` or `*` are never read as a pattern.
+ */
+export async function searchItems(userId: string, query: string): Promise<DashboardItem[]> {
+  const contains = { contains: query.slice(0, 100), mode: "insensitive" as const };
+  const rows = await findItems(
+    userId,
+    {
+      OR: [
+        { title: contains },
+        { description: contains },
+        { content: contains },
+        { url: contains },
+        { tags: { some: { tag: { name: contains } } } },
+      ],
+    },
+    ITEM_LIST_LIMIT,
+  );
+  return rows.map((row) => toDashboardItem(row, true));
+}
+
 /** The user's favorite items, most recently updated first (at most `ITEM_LIST_LIMIT`). */
 export async function getFavoriteItems(userId: string, limit = ITEM_LIST_LIMIT): Promise<FavoriteItem[]> {
   const rows = await prisma.item.findMany({
@@ -299,6 +322,15 @@ export async function deleteItem(userId: string, id: string): Promise<boolean> {
  */
 export async function setItemFavorite(userId: string, id: string, isFavorite: boolean): Promise<boolean> {
   const { count } = await prisma.item.updateMany({ where: { id, userId }, data: { isFavorite } });
+  return count > 0;
+}
+
+/**
+ * Sets the pinned flag of one of the user's items. Returns false when the item does not exist or
+ * belongs to someone else. Setting a value (not flipping it) keeps repeated requests harmless.
+ */
+export async function setItemPinned(userId: string, id: string, isPinned: boolean): Promise<boolean> {
+  const { count } = await prisma.item.updateMany({ where: { id, userId }, data: { isPinned } });
   return count > 0;
 }
 
