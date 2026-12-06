@@ -141,7 +141,6 @@ async function ownedItemIds(
   return rows.map((row) => row.id);
 }
 
-/** Creates a collection owned by the user, holding the given items of theirs (none by default). */
 /**
  * True when the user already has a collection with this name (ignoring upper and lower case).
  * `exceptId` leaves one collection out, so renaming a collection to its own name is allowed.
@@ -154,6 +153,7 @@ export async function isCollectionNameTaken(userId: string, name: string, except
   return found !== null;
 }
 
+/** Creates a collection owned by the user, holding the given items of theirs (none by default). */
 export async function createCollection(
   userId: string,
   input: { name: string; description: string | null; itemIds?: string[] },

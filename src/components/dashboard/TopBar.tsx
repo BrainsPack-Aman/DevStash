@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FolderPlus, Menu, Plus, Search, Star } from "lucide-react";
@@ -18,6 +18,13 @@ interface TopBarProps {
   onOpenMobileSidebar: () => void;
 }
 
+/** How long typing must pause before the search runs. Enter searches at once. */
+const SEARCH_DEBOUNCE_MS = 400;
+
+function searchUrl(query: string) {
+  return `${SEARCH_PATH}?q=${encodeURIComponent(query)}`;
+}
+
 function SearchField({ className = "" }: { className?: string }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -26,15 +33,31 @@ function SearchField({ className = "" }: { className?: string }) {
   const urlQuery = pathname === SEARCH_PATH ? (searchParams.get("q") ?? "") : "";
   const [value, setValue] = useState(urlQuery);
   const [syncedQuery, setSyncedQuery] = useState(urlQuery);
+  // The query this box last sent to the URL; its arrival must not overwrite what was typed since.
+  const [sentQuery, setSentQuery] = useState<string | null>(null);
   if (syncedQuery !== urlQuery) {
     setSyncedQuery(urlQuery);
-    setValue(urlQuery);
+    if (urlQuery !== sentQuery) setValue(urlQuery);
+    setSentQuery(null);
   }
+
+  // Search once typing pauses. Already on the results page the URL is replaced, so the back button
+  // is not filled with one entry per pause.
+  useEffect(() => {
+    const query = value.trim();
+    if (!query || query === urlQuery) return;
+    const timer = setTimeout(() => {
+      setSentQuery(query);
+      if (pathname === SEARCH_PATH) router.replace(searchUrl(query));
+      else router.push(searchUrl(query));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [value, urlQuery, pathname, router]);
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
     const query = value.trim();
-    if (query) router.push(`${SEARCH_PATH}?q=${encodeURIComponent(query)}`);
+    if (query && query !== urlQuery) router.push(searchUrl(query));
   }
 
   return (

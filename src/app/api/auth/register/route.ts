@@ -57,14 +57,17 @@ async function registerAgain(
   return respond({ success: true, data: { id: "", ...input, verificationEmailSent: sent } }, 201);
 }
 
-/** Emails the link, remembers who is waiting for it and answers with the user. */
+/**
+ * Emails the link, remembers who is waiting for it and answers with the user. The id is left empty,
+ * as for an address that already exists, so the answer never tells the two cases apart.
+ */
 async function startVerification(user: RegisteredUser) {
   const verificationEmailSent = await trySend(
     () => sendVerificationEmail(user.email),
     "verification",
   );
   await setPendingEmail(user.email.toLowerCase());
-  return respond({ success: true, data: { ...user, verificationEmailSent } }, 201);
+  return respond({ success: true, data: { ...user, id: "", verificationEmailSent } }, 201);
 }
 
 export async function POST(request: Request) {
