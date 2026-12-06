@@ -1,65 +1,45 @@
 # Auth Security Review
 
-**Last audit date:** 2026-12-02
-**Scope:** `src/auth.ts`, `src/auth.config.ts`, `src/proxy.ts`, `src/lib/credentials.ts`, `src/lib/auth-schemas.ts`, `src/lib/password.ts`, `src/lib/verification-token.ts`, `src/lib/email-verification.ts`, `src/lib/password-reset.ts`, `src/lib/account.ts`, `src/lib/account-deletion.ts`, `src/lib/pending-verification.ts`, `src/lib/app-url.ts`, `src/lib/auth-redirect.ts`, `src/lib/db/users.ts`, `src/lib/db/verification-tokens.ts`, `src/lib/db/profile.ts`, `src/app/api/auth/register/route.ts`, `src/app/api/auth/verify-email/route.ts`, `src/actions/{auth,profile,password-reset,email-verification}.ts`, `src/app/profile/page.tsx`, `prisma/schema.prisma`, `.env.example`, `.gitignore`
+**Last audit date:** 2026-12-05
+**Scope:** `src/auth.ts`, `src/auth.config.ts`, `src/proxy.ts`, `src/actions/{auth,email-verification,password-reset,profile}.ts`, `src/app/api/auth/{register,verify-email,session-ended}/route.ts`, `src/lib/{credentials,password,password-reset,email-verification,verification-token,account,account-deletion,rate-limit,auth-schemas,github-link,session-version,pending-verification,app-url,auth-redirect,register-account}.ts`, `src/lib/db/{users,verification-tokens}.ts`, `src/types/auth.ts`, `prisma/schema.prisma` (User, Account, Session, VerificationToken), `.env.example`, `.gitignore`, and an `auth()` coverage check of the other routes and pages.
 
 ## Summary
 
 | Severity | Count |
 |----------|-------|
 | Critical | 0 |
-| High     | 1 |
+| High     | 0 |
 | Medium   | 1 |
-| Low      | 1 |
+| Low      | 0 |
 
-The auth implementation is solid: bcrypt cost 12, CSPRNG hashed single-use tokens with enforced expiry, identifier prefixes that separate token types, session-derived user IDs on every profile action, and a trusted base URL for emailed links. The main gap is that there is no rate limiting or lockout anywhere, so password guessing is limited only by bcrypt's cost. Account enumeration is also possible through registration.
+The auth code is carefully built: bcrypt cost 12, hashed single-use tokens from a CSPRNG, server-side `auth()` checks with session-derived user ids, and a session-version mechanism that ends other sessions after a password change. The one confirmed issue is an account-enumeration leak in the register endpoint's JSON response, which the code otherwise tries hard to prevent.
 
 ## Findings
 
-### [HIGH] No rate limiting or lockout on password-guessing paths
-- **Location:** `src/lib/credentials.ts:18-33` (login `authorize`), `src/app/api/auth/register/route.ts:43` (password compare for an existing unverified account), `src/actions/profile.ts:35` and `src/lib/account.ts:22` (current-password check)
-- **Issue:** A search of `src` and `package.json` found no rate limiter, throttle or lockout. `src/proxy.ts` only matches `/dashboard` and `/profile`. No failed-attempt counter exists in the Prisma schema. The only throttle in the code is the 60-second email resend cooldown, which does not cover password checks.
-- **Impact / Attack scenario:** An attacker can send unlimited password guesses for a known email to the sign-in action or the NextAuth credentials callback. bcrypt cost 12 only slows each guess. `POST /api/auth/register` is a second oracle for accounts that are registered but unverified. It returns 200 on a matching password and 409 on a mismatch (`register/route.ts:43-48`), and it works without a session. Unlimited unauthenticated bcrypt hashing on register and login is also a cheap CPU-exhaustion vector.
-- **Fix:** Add a limiter keyed by IP and by normalized email, for example Upstash Ratelimit or a Postgres counter table. Apply it in `verifyCredentials` before `compare`, in the register route, and in the `changePassword` action. Example:
-  ```ts
-  const { success } = await loginLimiter.limit(`login:${parsed.data.email}:${ip}`);
-  if (!success) return null;
-  ```
-  Consider a temporary lockout after about 10 failures per account.
-
-### [MEDIUM] Account enumeration via registration and the pending-email cookie
-- **Location:** `src/app/api/auth/register/route.ts:10,41,44,74`; `src/lib/pending-verification.ts:23-27` with `src/actions/email-verification.ts:12-19`
-- **Issue:** Registering an existing email returns a distinct `409 "An account with this email already exists."`. For an unverified password account it returns a different message (`EMAIL_UNVERIFIED`). Separately, `getPendingEmail` trusts the unsigned `devstash-pending-email` cookie. `checkPendingVerification` then returns `true` or `false` according to whether that address has a verified account. An attacker can set the cookie to any value in their own browser (HttpOnly does not stop the cookie's owner) and call the action.
-- **Impact / Attack scenario:** An attacker can check which email addresses have DevStash accounts, and whether they are verified. With no rate limit, they can do this in bulk to build target lists for credential stuffing or phishing. The forgot-password and resend flows are already uniform, so this is the remaining leak.
-- **Fix:** The standard approach is to return the same response for new and existing emails. Create the account or send an "already registered" email out of band, and show "Check your email". If the explicit 409 is kept as a UX choice, rate-limit it (see the High finding). For the cookie, store a signed or opaque value, for example an HMAC of the email or a server-side pending record id, instead of the raw email, so `checkPendingVerification` can only be asked about an address this browser registered.
-
-### [LOW] Login timing reveals whether an email has a password account
-- **Location:** `src/lib/credentials.ts:24-26`
-- **Issue:** When the user does not exist or has no `hashedPassword`, the function returns before any bcrypt work. When the user exists, it runs a cost-12 `compare` (roughly 100 ms or more).
-- **Impact / Attack scenario:** The response time tells an attacker which emails belong to password accounts. This overlaps with the registration enumeration above, so its marginal impact is small.
-- **Fix:** Compare against a constant dummy hash when no user or hash is found:
-  ```ts
-  const DUMMY = "$2b$12$...precomputed bcrypt hash...";
-  const ok = await compare(parsed.data.password, user?.hashedPassword ?? DUMMY);
-  if (!user?.hashedPassword || !ok) return null;
-  ```
+### [MEDIUM] Register endpoint reveals whether an email is already registered
+- **Location:** `src/app/api/auth/register/route.ts:57` (compare with `:67` and `:90-92`)
+- **Issue:** The comments say the answer is "the same whether or not the address was already registered". It is not. For an existing account that is not the same unverified account, line 57 returns `data.id` as an empty string (`id: ""`). For a newly created account, `startVerification` returns the real user id from `createPasswordUser` (line 67, `{ ...user }`). Both responses have status 201 and `success: true`, but the `id` field differs.
+- **Impact / Attack scenario:** An attacker POSTs `/api/auth/register` with a target email and any valid name and password. `id === ""` means the email already has an account. A non-empty id means it did not, and the request has now created an unverified account for it. This works against any email, including at the 3 requests per hour per IP limit (`RATE_LIMITS.register`), and a distributed attacker can go faster. Registration is the one endpoint that the forgot-password and resend flows were deliberately made indistinguishable from, so this undermines that design.
+- **Fix:** Do not return the user id, or return the same shape for both paths. The client only needs `success` and `verificationEmailSent`. For example, in `startVerification` use `data: { id: "", name: user.name, email: user.email, verificationEmailSent }`. Also update the `RegisteredUser` and `RegisterResponse` types in `src/types/auth.ts` if the id is dropped. Note that `verificationEmailSent` can also differ between paths when an email send fails. That is only a weak signal, but it is worth keeping identical in the common case.
 
 ## Passed Checks
 
-- ✅ Passwords hashed with bcryptjs at cost 12 (`src/lib/password.ts:2`). Hashing is done server-side in `register/route.ts:72`, `password-reset.ts:104` and `account.ts:29`, and checked with `compare` (`credentials.ts:25`).
-- ✅ The same server-side Zod validation (min 8 characters, max 72 bytes via `truncates`) is shared by register, reset and change password (`auth-schemas.ts:22-26`). The email is trimmed, lowercased and length-limited.
-- ✅ `authorize` returns null for OAuth-only users (no `hashedPassword`). It blocks unverified emails (`credentials.ts:28`), and the "unverified" error is only revealed after a correct password.
-- ✅ No `allowDangerousEmailAccountLinking` in `auth.ts` or `auth.config.ts`, so GitHub sign-in cannot take over a password account.
-- ✅ Verification and reset tokens use `randomBytes(32)`, which is 256 bits (`verification-token.ts:16`). Only the SHA-256 hash is stored.
-- ✅ Expiry is set and enforced at use time in both flows (`email-verification.ts:70`, `password-reset.ts:71,87`). Tokens are deleted after use.
-- ✅ Issuing a new token replaces the old ones inside a transaction guarded by an advisory lock, with a 60-second cooldown (`db/verification-tokens.ts:14-35`).
-- ✅ Reset tokens use the `password-reset:` identifier prefix, so a verification token cannot be used to reset a password (`password-reset.ts:68,84`). Reset tokens last 1 hour.
-- ✅ Forgot-password and resend-verification return the same response for every valid address, and sending happens in `after()` to avoid timing differences (`actions/password-reset.ts:23-24`, `actions/email-verification.ts:33-34`).
-- ✅ Emailed links are built from `APP_URL`, not the Host header, and production throws if it is unset (`app-url.ts:7-16`). The verify-email route redirects to relative paths only.
-- ✅ The NextAuth redirect callback only allows same-origin URLs (`auth-redirect.ts:7-20`).
-- ✅ Every profile server action calls `auth()` and takes the user ID from the session only (`actions/profile.ts:19,55,68`). No mass-assignment path exists: the profile only exposes change password and delete account, and `getProfile` returns `hasPassword` as a boolean, not the hash.
-- ✅ Change password requires the current password and rejects reuse (`account.ts:22-27`). OAuth-only users are routed to Forgot password.
-- ✅ Account deletion needs a CSPRNG 6-digit code (`randomInt`) emailed to the account. The code is hashed with the user ID, lasts 10 minutes, is single-use and is burned by a wrong guess (`account-deletion.ts:73-91`). Deletion targets only the session user (`db/users.ts:58-60`), and the cascade relations in the schema remove related data.
-- ✅ The proxy protects `/dashboard` and `/profile`, and the profile page and actions re-check the session server-side.
-- ✅ No secrets are in source. `.env.example` contains empty placeholders, and `.gitignore` excludes `.env*` except the example.
-- ✅ JWT session callback only copies `token.sub` into `session.user.id` (`auth.ts:25-30`). No hash or token is exposed.
+- ✅ Passwords hashed with bcryptjs at cost 12 (`src/lib/password.ts:2`), compared with `compare` (`src/lib/credentials.ts:54`, `src/lib/account.ts:23`). Passwords of 72 bytes or more are rejected, so bcrypt truncation cannot happen (`src/lib/auth-schemas.ts:26`).
+- ✅ Server-side Zod validation on every auth action and route: sign-in, register, forgot, reset, change and set password, and the deletion code (`src/lib/auth-schemas.ts`). The minimum password length is 8, enforced server-side.
+- ✅ Credentials `authorize` (`src/lib/credentials.ts:39-65`) returns null on any failure. It runs a dummy bcrypt compare for unknown users and passwordless (GitHub-only) accounts, which avoids a timing difference. It throws the "email not verified" error only after the correct password, so only the password holder learns it. It also requires `emailVerified`.
+- ✅ Login rate limit sits inside `authorize`, so it also covers a direct POST to `/api/auth/callback/credentials` (`src/lib/credentials.ts:45-49`). Limits also exist on register (`register/route.ts:71`), forgot password (`actions/password-reset.ts:22`), reset password (`:48`) and resend verification (`actions/email-verification.ts:32`).
+- ✅ Tokens come from `randomBytes(32)` (256 bits) and are stored as SHA-256 hashes (`src/lib/verification-token.ts:10-22`).
+- ✅ Verification: 24-hour expiry enforced at use time (`email-verification.ts:70`), token deleted after use, older tokens replaced inside a transaction with an advisory lock and a resend cooldown (`db/verification-tokens.ts:14-35`). The link is built from `APP_URL`, not the Host header (`src/lib/app-url.ts`). The verify route redirects without signing the user in, using relative locations.
+- ✅ Password reset: 1-hour token with a `password-reset:` identifier prefix that is checked at lookup (`password-reset.ts:69,85`), so verification and deletion tokens cannot be used here. The token is bound to the email stored in its own record (`:93`), and the password is set, then the token deleted. Requesting a new link replaces the old one. The forgot-password response is identical for every valid address and the email is sent in `after()` (`actions/password-reset.ts:27-30`). The new password goes through the same schema and bcrypt cost as registration.
+- ✅ Sessions end after a password change or reset: `sessionVersion` is incremented in `setUserPassword` (`db/users.ts:46`) and checked in the `jwt` callback (`src/lib/session-version.ts`). A deleted user's session is also ended.
+- ✅ GitHub account linking: `allowDangerousEmailAccountLinking` is enabled (`auth.config.ts:21`), but `canSignInWithGitHub` refuses to link into a password account whose email is unverified (`github-link.ts`, `auth.ts:38-43`). That closes the pre-registration takeover. A reset or set-password also marks the email verified only for someone who controls the inbox.
+- ✅ Pre-registration is handled: registering over an existing address never changes that account, and sends an "account exists" email instead (`register/route.ts:39-58`).
+- ✅ Profile and settings actions all call `auth()` and use `session.user.id`, never client input (`actions/profile.ts:25,68,99,112`). There is no mass assignment, since only specific fields are written. Change password requires the current password and rejects reuse. Set password is atomic (`setUserPasswordIfNone`, `db/users.ts:60`).
+- ✅ Account deletion needs an emailed 6-digit code from `randomInt` (`account-deletion.ts:28-30`). The code is hashed with the user id, lives 10 minutes, is single use, and a wrong guess burns it. Deletion is scoped to the session user.
+- ✅ The register response and `jwt`/`session` callbacks return no password hash or tokens. `.env*` is git-ignored with `.env.example` allowed, and `.env.example` holds only empty placeholders. No hard-coded secrets were found in the audited files.
+- ✅ The pending-verification cookie is HMAC-signed with a constant-time comparison (`pending-verification.ts:35-51`).
+
+## Not Verified / Needs Manual Check
+
+- Rate limiting fails open when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are unset or Upstash is unreachable (`src/lib/rate-limit.ts:84-86,91-93`). This is documented in `.env.example`, so it is a configuration matter rather than a code bug. Confirm both variables are set in production.
+- `getClientIp` trusts the first `x-forwarded-for` entry (`src/lib/rate-limit.ts:63-66`). That is safe on Vercel, which sets the header itself. If the app is self-hosted (`.env.example` mentions `AUTH_TRUST_HOST`) behind a proxy that does not overwrite the header, a client could vary the header to get a new login limit key per request. I could not confirm the production hosting setup from the code.

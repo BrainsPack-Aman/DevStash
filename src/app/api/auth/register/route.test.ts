@@ -45,7 +45,7 @@ describe("POST /api/auth/register", () => {
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual({
       success: true,
-      data: { id: "u1", name: "Test", email: "test@test.com", verificationEmailSent: true },
+      data: { id: "", name: "Test", email: "test@test.com", verificationEmailSent: true },
     });
 
     const [created] = vi.mocked(createPasswordUser).mock.calls[0];
@@ -129,7 +129,7 @@ describe("POST /api/auth/register", () => {
       expect(response.status).toBe(201);
       expect(await response.json()).toEqual({
         success: true,
-        data: { id: "u0", name: "Test", email: valid.email, verificationEmailSent: true },
+        data: { id: "", name: "Test", email: valid.email, verificationEmailSent: true },
       });
       expect(sendVerificationEmail).toHaveBeenCalledWith(valid.email);
       expect(setPendingEmail).toHaveBeenCalledWith(valid.email);
