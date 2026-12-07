@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { isProActive } from "@/lib/plans";
 import { prisma } from "@/lib/prisma";
 import type { DashboardItem, FavoriteItem, ItemDetail, ItemType } from "@/types/dashboard";
 
@@ -204,9 +205,10 @@ export async function createItem(
   if (!itemType) return null;
 
   // Looked up before the transaction, which should hold as little work as possible.
-  const isPro = draftId
-    ? ((await prisma.user.findUnique({ where: { id: userId }, select: { isPro: true } }))?.isPro ?? false)
-    : false;
+  const buyer = draftId
+    ? await prisma.user.findUnique({ where: { id: userId }, select: { isPro: true, proExpiresAt: true } })
+    : null;
+  const isPro = buyer ? isProActive(buyer) : false;
 
   return prisma.$transaction(
     async (tx) => {

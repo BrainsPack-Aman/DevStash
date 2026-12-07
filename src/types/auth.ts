@@ -21,6 +21,8 @@ export interface SessionUser {
   name: string | null;
   email: string;
   image: string | null;
+  /** Whether Pro is active; shown as a badge. */
+  isPro?: boolean;
 }
 
 /** Validation messages keyed by field name. */

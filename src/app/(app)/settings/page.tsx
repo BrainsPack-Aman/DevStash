@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
@@ -6,8 +7,11 @@ import DashboardSection from "@/components/dashboard/DashboardSection";
 import ChangePasswordForm from "@/components/profile/ChangePasswordForm";
 import DeleteAccountDialog from "@/components/profile/DeleteAccountDialog";
 import SetPasswordForm from "@/components/profile/SetPasswordForm";
-import { SESSION_ENDED_PATH } from "@/lib/auth-routes";
+import { buttonVariants } from "@/components/ui/button";
+import { SESSION_ENDED_PATH, UPGRADE_PATH } from "@/lib/auth-routes";
+import { getBillingStatus } from "@/lib/db/payments";
 import { getProfile } from "@/lib/db/profile";
+import { planStatusText } from "@/lib/plan-status";
 
 export const metadata = { title: "Settings · DevStash" };
 
@@ -19,8 +23,8 @@ export default async function SettingsPage() {
     redirect(SESSION_ENDED_PATH);
   }
   // The account may have been deleted while the session cookie lives on.
-  const profile = await getProfile(userId);
-  if (!profile) {
+  const [profile, billing] = await Promise.all([getProfile(userId), getBillingStatus(userId)]);
+  if (!profile || !billing) {
     redirect(SESSION_ENDED_PATH);
   }
 
@@ -30,6 +34,15 @@ export default async function SettingsPage() {
         <h1 className="heading text-2xl">Settings</h1>
         <p className="text-muted-foreground">Manage your password and your account.</p>
       </header>
+
+      <DashboardSection title="DevStash Pro" description="Your plan.">
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">{planStatusText(billing)}</p>
+          <Link href={UPGRADE_PATH} className={buttonVariants()}>
+            {billing.isPro ? "View plans" : "Upgrade to Pro"}
+          </Link>
+        </div>
+      </DashboardSection>
 
       <DashboardSection title="Account" description="Manage your password and your account.">
         <div className="space-y-6">

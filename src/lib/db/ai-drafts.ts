@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { MAX_CALLS_PER_DRAFT, openDraftCutoff } from "@/lib/ai-credits";
+import { isProActive } from "@/lib/plans";
 
 export interface AiQuota {
   isPro: boolean;
@@ -12,10 +13,10 @@ export interface AiQuota {
 /** What the user's AI allowance looks like, or null when the user does not exist. */
 export async function getAiQuota(userId: string): Promise<AiQuota | null> {
   const [user, openDrafts] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, select: { isPro: true, aiCreditsUsed: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { isPro: true, proExpiresAt: true, aiCreditsUsed: true } }),
     prisma.aiDraft.count({ where: { userId, itemId: null, createdAt: { gt: openDraftCutoff() } } }),
   ]);
-  return user ? { isPro: user.isPro, creditsUsed: user.aiCreditsUsed, openDrafts } : null;
+  return user ? { isPro: isProActive(user), creditsUsed: user.aiCreditsUsed, openDrafts } : null;
 }
 
 /** The user's own draft with this id, or null (another user's draft is never returned). */

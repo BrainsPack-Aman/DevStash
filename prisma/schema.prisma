@@ -37,6 +37,8 @@ model User {
 
   // Billing
   isPro                Boolean @default(false)
+  // When paid Pro runs out. Null with isPro set means it never does (see src/lib/plans.ts).
+  proExpiresAt         DateTime?
   stripeCustomerId     String? @unique
   stripeSubscriptionId String? @unique
 
@@ -51,6 +53,7 @@ model User {
   collections Collection[]
   tags        Tag[]
   aiDrafts    AiDraft[]
+  payments    PaymentOrder[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -70,6 +73,26 @@ model AiDraft {
   /// The item created from this draft; null while it is open. A plain id, not a relation, so
   /// deleting the item never gives the credit back.
   itemId String? @unique
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// One Razorpay order for DevStash Pro. paidAt is set only after the payment signature is verified.
+model PaymentOrder {
+  /// Our own reference, sent to Razorpay as the receipt.
+  id     String @id
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  plan     String // "monthly" | "yearly"
+  amount   Int // in paise
+  currency String
+
+  razorpayOrderId   String    @unique
+  razorpayPaymentId String?   @unique
+  paidAt            DateTime?
 
   createdAt DateTime @default(now())
 

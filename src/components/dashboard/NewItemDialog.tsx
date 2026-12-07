@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -33,7 +33,8 @@ import {
   type SmartState,
   type SmartValues,
 } from "@/lib/item-guess";
-import { isAiExhausted, markAiExhausted } from "@/lib/ai-session";
+import { isAiExhausted, markAiExhausted, subscribeAiExhausted } from "@/lib/ai-session";
+import { UPGRADE_PATH } from "@/lib/auth-routes";
 import { ITEM_LIMITS, NEW_ITEM_TYPES, parseTags, UPLOAD_ITEM_TYPES, type NewItemTypeValue } from "@/lib/item-schemas";
 import type { UploadedFile, UploadKind } from "@/lib/file-types";
 import { safeAction } from "@/lib/safe-action";
@@ -64,7 +65,7 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
   const [state, setState] = useState<SmartState>(EMPTY_STATE);
   const [fetching, setFetching] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
-  const [aiExhausted, setAiExhausted] = useState(isAiExhausted);
+  const aiExhausted = useSyncExternalStore(subscribeAiExhausted, isAiExhausted, () => false);
   // The AI cannot help in this dialog (not set up, or this item used its calls). The state is for the
   // screen; the ref below is what the timers check, since they must not read a stale value.
   const [aiStoppedShown, setAiStoppedShown] = useState(false);
@@ -130,7 +131,6 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
       const reason = "reason" in result ? result.reason : "failed";
       if (reason === "no-credits") {
         markAiExhausted();
-        setAiExhausted(true);
       } else if (reason === "unavailable" || reason === "draft-limit" || reason === "unauthorized") {
         aiStopped.current = true;
         setAiStoppedShown(true);
@@ -384,9 +384,18 @@ export default function NewItemDialog({ open, onOpenChange }: NewItemDialogProps
               <p className="max-w-xs text-muted-foreground">
                 You&apos;ve used your 5 free AI fills. Upgrade for unlimited AI fills. Basic autofill still works.
               </p>
-              <Button type="button" size="sm" disabled>
+              <Button
+                type="button"
+                size="sm"
+                disabled={pending}
+                onClick={() => {
+                  dropUpload();
+                  onOpenChange(false);
+                  router.push(UPGRADE_PATH);
+                }}
+              >
                 <Sparkles className="size-3.5" />
-                Upgrade to Pro · Coming soon
+                Upgrade to Pro
               </Button>
             </div>
           ) : (
