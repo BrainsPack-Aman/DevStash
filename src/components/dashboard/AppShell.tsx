@@ -11,6 +11,7 @@ import { ItemDrawerProvider } from "@/components/dashboard/ItemDrawer";
 import { SESSION_ENDED_PATH } from "@/lib/auth-routes";
 import { getAllCollections } from "@/lib/db/collections";
 import { getFavoriteItems, getSystemItemTypes } from "@/lib/db/items";
+import { getBillingStatus } from "@/lib/db/payments";
 import { SIDEBAR_FAVORITES_LIMIT } from "@/lib/sidebar-favorites";
 import {
   SIDEBAR_COLLAPSED_COOKIE,
@@ -36,10 +37,11 @@ export default async function AppShell({ children }: { children: React.ReactNode
     redirect(SESSION_ENDED_PATH);
   }
   const { name, email, image } = session.user;
-  const [itemTypes, collections, favoriteItems] = await Promise.all([
+  const [itemTypes, collections, favoriteItems, billing] = await Promise.all([
     getSystemItemTypes(session.user.id),
     getAllCollections(session.user.id),
     getFavoriteItems(session.user.id, SIDEBAR_FAVORITES_LIMIT),
+    getBillingStatus(session.user.id),
   ]);
   const initialCollapsed = cookieStore.get(SIDEBAR_COLLAPSED_COOKIE)?.value === "true";
   const initialSectionsOpen = Object.fromEntries(
@@ -57,7 +59,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
         itemTypes={itemTypes}
         collections={collections}
         favoriteItems={favoriteItems}
-        user={{ name: name ?? null, email, image: image ?? null }}
+        user={{ name: name ?? null, email, image: image ?? null, isPro: billing?.isPro ?? false }}
       >
         {children}
       </DashboardShell>

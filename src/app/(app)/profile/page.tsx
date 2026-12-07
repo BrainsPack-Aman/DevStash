@@ -6,6 +6,7 @@ import DashboardSection from "@/components/dashboard/DashboardSection";
 import ProfileInfo from "@/components/profile/ProfileInfo";
 import ProfileStats from "@/components/profile/ProfileStats";
 import { SESSION_ENDED_PATH } from "@/lib/auth-routes";
+import { getBillingStatus } from "@/lib/db/payments";
 import { getProfile } from "@/lib/db/profile";
 
 export const metadata = { title: "Profile · DevStash" };
@@ -18,7 +19,7 @@ export default async function ProfilePage() {
     redirect(SESSION_ENDED_PATH);
   }
   // The account may have been deleted while the session cookie lives on.
-  const profile = await getProfile(userId);
+  const [profile, billing] = await Promise.all([getProfile(userId), getBillingStatus(userId)]);
   if (!profile) {
     redirect(SESSION_ENDED_PATH);
   }
@@ -30,7 +31,7 @@ export default async function ProfilePage() {
         <p className="text-muted-foreground">Your account and what you have stashed.</p>
       </header>
 
-      <ProfileInfo profile={profile} />
+      <ProfileInfo profile={profile} isPro={billing?.isPro ?? false} />
 
       <DashboardSection title="Usage" description="Items and collections in your account.">
         <ProfileStats profile={profile} />

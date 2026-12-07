@@ -14,6 +14,7 @@ export const RATE_LIMITS = {
   upload: { attempts: 20, window: "10 m" },
   createCollection: { attempts: 20, window: "10 m" },
   download: { attempts: 120, window: "1 m" },
+  payment: { attempts: 20, window: "10 m" },
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;
