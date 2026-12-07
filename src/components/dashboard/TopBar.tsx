@@ -11,7 +11,7 @@ import NewItemDialog from "@/components/dashboard/NewItemDialog";
 import ThemeSelector from "@/components/dashboard/ThemeSelector";
 import ThemeToggle from "@/components/dashboard/ThemeToggle";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { FAVORITES_PATH, SEARCH_PATH } from "@/lib/auth-routes";
+import { DASHBOARD_PATH, FAVORITES_PATH, SEARCH_PATH } from "@/lib/auth-routes";
 import { Input } from "@/components/ui/input";
 
 interface TopBarProps {
@@ -25,7 +25,17 @@ function searchUrl(query: string) {
   return `${SEARCH_PATH}?q=${encodeURIComponent(query)}`;
 }
 
-function SearchField({ className = "" }: { className?: string }) {
+/** The last page visited that is not the search results: where emptying the search box goes back to. */
+function usePageBeforeSearch() {
+  const pathname = usePathname();
+  const query = useSearchParams().toString();
+  const here = query ? `${pathname}?${query}` : pathname;
+  const [page, setPage] = useState(DASHBOARD_PATH);
+  if (pathname !== SEARCH_PATH && page !== here) setPage(here);
+  return page;
+}
+
+function SearchField({ returnTo, className = "" }: { returnTo: string; className?: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -41,23 +51,25 @@ function SearchField({ className = "" }: { className?: string }) {
     setSentQuery(null);
   }
 
-  // Search once typing pauses. Already on the results page the URL is replaced, so the back button
-  // is not filled with one entry per pause.
+  // Search once typing pauses; an emptied box goes back to the page the search started from (off the
+  // results page both are empty, so nothing happens). Already on the results page the URL is
+  // replaced, so the back button is not filled with one entry per pause.
   useEffect(() => {
     const query = value.trim();
-    if (!query || query === urlQuery) return;
+    if (query === urlQuery) return;
     const timer = setTimeout(() => {
       setSentQuery(query);
-      if (pathname === SEARCH_PATH) router.replace(searchUrl(query));
-      else router.push(searchUrl(query));
+      const url = query ? searchUrl(query) : returnTo;
+      if (pathname === SEARCH_PATH) router.replace(url);
+      else router.push(url);
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [value, urlQuery, pathname, router]);
+  }, [value, urlQuery, pathname, returnTo, router]);
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
     const query = value.trim();
-    if (query && query !== urlQuery) router.push(searchUrl(query));
+    if (query !== urlQuery) router.push(query ? searchUrl(query) : returnTo);
   }
 
   return (
@@ -80,13 +92,14 @@ function SearchField({ className = "" }: { className?: string }) {
 export default function TopBar({ onOpenMobileSidebar }: TopBarProps) {
   const [newItemOpen, setNewItemOpen] = useState(false);
   const [newCollectionOpen, setNewCollectionOpen] = useState(false);
+  const returnTo = usePageBeforeSearch();
 
   return (
     <header className="border-b bg-header-surface px-4 md:px-6">
       <div className="flex h-16 items-center gap-2 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-4">
         <Logo />
 
-        <SearchField className="mx-auto hidden w-full max-w-md md:block" />
+        <SearchField returnTo={returnTo} className="mx-auto hidden w-full max-w-md md:block" />
 
         <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-2">
           <ThemeSelector />
@@ -132,7 +145,7 @@ export default function TopBar({ onOpenMobileSidebar }: TopBarProps) {
       </div>
 
       <div className="pb-3 md:hidden">
-        <SearchField />
+        <SearchField returnTo={returnTo} />
       </div>
 
       <NewCollectionDialog open={newCollectionOpen} onOpenChange={setNewCollectionOpen} />

@@ -1,9 +1,11 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Search } from "lucide-react";
 
 import CollectionCard from "@/components/dashboard/CollectionCard";
 import ItemCard from "@/components/dashboard/ItemCard";
+import { DASHBOARD_PATH } from "@/lib/auth-routes";
 import { SEARCH_QUERY_MAX, searchCollections } from "@/lib/db/collections";
 import { searchItems } from "@/lib/db/items";
 import { requireUserId } from "@/lib/session-user";
@@ -72,17 +74,8 @@ async function ResultsFromSearchParams({ searchParams }: { searchParams: PagePro
   const { q } = await searchParams;
   const query = (Array.isArray(q) ? q[0] : q)?.trim().slice(0, SEARCH_QUERY_MAX) ?? "";
 
-  if (!query) {
-    return (
-      <div className="mx-auto flex min-h-[50vh] max-w-6xl flex-col items-center justify-center gap-3 text-center">
-        <Search className="size-8 text-muted-foreground" />
-        <h1 className="heading text-lg">Search your stash</h1>
-        <p className="max-w-sm text-sm text-muted-foreground">
-          Type in the search box above to find items and collections.
-        </p>
-      </div>
-    );
-  }
+  // Nothing to search for: there is no empty search screen, the dashboard shows the whole stash.
+  if (!query) redirect(DASHBOARD_PATH);
   return <Results query={query} />;
 }
 
