@@ -49,8 +49,6 @@ export interface FeatureBlock {
   image: HomeImageName;
   title: string;
   text: string;
-  // What isn't built yet.
-  comingSoon?: string;
 }
 
 export const FEATURE_BLOCKS: FeatureBlock[] = [
@@ -63,13 +61,11 @@ export const FEATURE_BLOCKS: FeatureBlock[] = [
     image: "prompts",
     title: "Prompts worth keeping",
     text: "Give the prompts that work a home of their own, instead of losing them in old chats.",
-    comingSoon: "AI summaries and sharper prompts",
   },
   {
     image: "collections",
     title: "Group it your way",
     text: "A collection holds any type of item, and its card shows at a glance what is inside.",
-    comingSoon: "pinning",
   },
   {
     image: "themes",

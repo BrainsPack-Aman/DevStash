@@ -1,6 +1,5 @@
 import { cn } from "cn";
 
-import ComingSoon from "@/components/home/ComingSoon";
 import { Sparkle } from "@/components/home/decorations";
 import ImageSlot from "@/components/home/ImageSlot";
 import Reveal from "@/components/home/Reveal";
@@ -27,7 +26,6 @@ function Block({ block, flipped }: { block: FeatureBlock; flipped: boolean }) {
           {block.title}
         </h3>
         <p className="text-lg text-muted-foreground">{block.text}</p>
-        {block.comingSoon && <ComingSoon>{block.comingSoon}</ComingSoon>}
       </div>
     </article>
   );
